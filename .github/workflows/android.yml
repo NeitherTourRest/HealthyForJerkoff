@@ -26,7 +26,7 @@ jobs:
           java-version: '21'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Run core tests
         run: pwsh -NoProfile -File scripts/test.ps1
@@ -38,14 +38,14 @@ jobs:
         run: ./gradlew assembleDebug assembleRelease --console=plain
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: HealthyForJerkoff-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
       - name: Upload unsigned release APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: HealthyForJerkoff-release-unsigned
           path: app/build/outputs/apk/release/*.apk
