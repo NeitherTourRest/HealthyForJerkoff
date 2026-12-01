@@ -43,7 +43,8 @@ public final class Engine implements Serializable {
     public Config config=new Config();
     public LocalDate lastSeen;
     public long cash=0, round=0, historical=0, threshold=60;
-    public int bankLate=0;
+    public long purchases=0, earned=0, spent=0, borrowed=0, interestPaid=0;
+    public int bankLate=0, statsVersion=0;
     public List<Loan> loans=new ArrayList<>();
     public List<Deposit> deposits=new ArrayList<>();
     public Set<String> checks=new HashSet<>(), titles=new LinkedHashSet<>();
@@ -59,6 +60,7 @@ public final class Engine implements Serializable {
         if(titles==null)titles=new LinkedHashSet<>();
         if(ledger==null)ledger=new ArrayList<>();
         if(dailyCompletion==null)dailyCompletion=new ArrayList<>();
+        if(statsVersion==0) { recomputeStats(); statsVersion=1; }
     }
     static void require(boolean valid,String message) { if(!valid) throw new IllegalArgumentException(message); }
     void log(LocalDate day,String text) { ledger.add(day+"  "+text); }
@@ -100,7 +102,7 @@ public final class Engine implements Serializable {
     public void check(String habit,LocalDate day) {
         advance(day); require(config.habits.containsKey(habit),"健康事件不存在");
         String key=day+"|"+habit; require(!checked(habit,day),"今天已经打卡");
-        long next=Math.addExact(cash,config.habits.get(habit)); checks.add(key); cash=next; log(day,habit+" +"+config.habits.get(habit));
+        long reward=config.habits.get(habit); long next=Math.addExact(cash,reward); checks.add(key); cash=next; earned=Math.addExact(earned,reward); log(day,habit+" +"+reward);
     }
     private boolean checkMatches(String key,String habit,LocalDate day) {
         return key.equals(day+"|"+habit) || key.endsWith("|"+day+"|"+habit);
@@ -109,7 +111,35 @@ public final class Engine implements Serializable {
         return key.startsWith(day+"|") || key.contains("|"+day+"|");
     }
     public boolean checked(String habit,LocalDate day) { return checks.stream().anyMatch(k->checkMatches(k,habit,day)); }
-    public void buy(LocalDate day) { advance(day); require(cash>=config.price,"金额不足"); cash-=config.price; log(day,"购买一次 🦌 −"+config.price); }
+    private static long amountAfter(String text,char sign) {
+        int at=text.lastIndexOf(sign);
+        if(at<0 || at+1>=text.length())return 0;
+        long value=0;
+        for(int i=at+1;i<text.length();i++) {
+            char c=text.charAt(i);
+            if(c<'0' || c>'9')break;
+            value=value*10+(c-'0');
+        }
+        return value;
+    }
+    private void recomputeStats() {
+        purchases=0;earned=0;spent=0;borrowed=0;interestPaid=0;
+        if(ledger==null)return;
+        for(String entry:ledger) {
+            int sep=entry.indexOf("  ");
+            if(sep<0)continue;
+            String text=entry.substring(sep+2);
+            if(text.startsWith("购买一次")) { purchases++;spent=Math.addExact(spent,amountAfter(text,'−')); }
+            else if(text.contains("放款")) borrowed=Math.addExact(borrowed,amountAfter(text,'+'));
+            else if(!text.startsWith("定期到期")) earned=Math.addExact(earned,amountAfter(text,'+'));
+            int at=text.indexOf("（利息 ");
+            if(at>=0) {
+                int end=text.indexOf('）',at);
+                if(end>at) interestPaid=Math.addExact(interestPaid,Long.parseLong(text.substring(at+4,end).trim()));
+            }
+        }
+    }
+    public void buy(LocalDate day) { advance(day); require(cash>=config.price,"金额不足"); cash-=config.price; purchases++; spent=Math.addExact(spent,config.price); log(day,"购买一次 🦌 −"+config.price); }
     public void borrow(boolean shark,long amount,LocalDate day) {
         advance(day); require(amount>0 && amount<=Long.MAX_VALUE/1001,"借款金额无效");
         long interest=(amount*(shark?100:config.bankRate)+99)/100;
@@ -117,12 +147,12 @@ public final class Engine implements Serializable {
         require(shark || (config.bank && !bankBlocked(day)),"银行贷款暂停");
         require(shark || amount+interest<=availableCredit(),"超出银行可用额度");
         Loan l=new Loan(); l.shark=shark;l.principal=amount;l.interest=interest;l.due=day.plusDays(shark?7:config.bankDays);
-        loans.add(l);cash=next;log(day,(shark?"高利贷":"银行放款")+" +"+amount);
+        loans.add(l);cash=next;borrowed=Math.addExact(borrowed,amount);log(day,(shark?"高利贷":"银行放款")+" +"+amount);
     }
     public void repay(String id,long amount,LocalDate day) {
         advance(day); Loan l=loans.stream().filter(x->x.id.equals(id)).findFirst().orElseThrow(()->new IllegalArgumentException("贷款不存在"));
         require(amount>0 && amount<=cash && amount<=l.remaining(),"还款金额超过余额或欠款");
-        long interest=Math.min(amount,l.interest);l.interest-=interest;l.principal-=amount-interest;cash-=amount;
+        long interest=Math.min(amount,l.interest);l.interest-=interest;l.principal-=amount-interest;cash-=amount;interestPaid=Math.addExact(interestPaid,interest);
         log(day,"主动还款 −"+amount+"（利息 "+interest+"）");
         if(loans.stream().noneMatch(x->x.shark && overdue(x,day))) round=0;
     }

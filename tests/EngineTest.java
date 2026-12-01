@@ -66,6 +66,27 @@ public final class EngineTest {
         performance.advance(day.plusDays(1));
         check(performance.dailyCompletion.size()==1 && performance.limit()==240);
 
+        Engine stats=new Engine(day);
+        stats.check("运动 30 分钟",day);
+        stats.cash=100;
+        stats.buy(day);
+        stats.borrow(false,20,day);
+        stats.repay(stats.loans.get(0).id,10,day);
+        check(stats.earned==10 && stats.purchases==1 && stats.spent==60 && stats.borrowed==20 && stats.interestPaid==4);
+
+        Engine legacyStats=new Engine(day);
+        legacyStats.ledger.add(day+"  运动 30 分钟 +10");
+        legacyStats.ledger.add(day+"  购买一次 🦌 −60");
+        legacyStats.ledger.add(day+"  银行贷款放款 +50");
+        legacyStats.ledger.add(day+"  定期到期 +105");
+        legacyStats.ledger.add(day+"  主动还款 −20（利息 5）");
+        ByteArrayOutputStream oldBytes=new ByteArrayOutputStream();new ObjectOutputStream(oldBytes).writeObject(legacyStats);
+        Engine migrated=(Engine)new ObjectInputStream(new ByteArrayInputStream(oldBytes.toByteArray())).readObject();
+        check(migrated.earned==10 && migrated.purchases==1 && migrated.spent==60 && migrated.borrowed==50 && migrated.interestPaid==5 && migrated.statsVersion==1);
+        ByteArrayOutputStream againBytes=new ByteArrayOutputStream();new ObjectOutputStream(againBytes).writeObject(migrated);
+        Engine migratedAgain=(Engine)new ObjectInputStream(new ByteArrayInputStream(againBytes.toByteArray())).readObject();
+        check(migratedAgain.earned==10 && migratedAgain.borrowed==50);
+
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();new ObjectOutputStream(bytes).writeObject(e);
         Engine restored=(Engine)new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())).readObject();
         check(restored.cash==e.cash && restored.historical==e.historical && restored.loans.size()==e.loans.size() && restored.dailyCompletion!=null);
