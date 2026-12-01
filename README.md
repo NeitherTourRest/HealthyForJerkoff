@@ -2,6 +2,8 @@
 
 **stay healthy for 🦌**
 
+[![Android CI](https://github.com/NeitherTourRest/HealthyForJerkoff/actions/workflows/android.yml/badge.svg)](https://github.com/NeitherTourRest/HealthyForJerkoff/actions/workflows/android.yml)
+
 一个开源的 Android 应用。每天记录健康习惯，赚取🦌币，用于记录有节制的 🦌。项目主旨是「保持健康生活的目的就是为了🦌」。
 
 已实现离线 Android 首版，后续可能开发网站。
