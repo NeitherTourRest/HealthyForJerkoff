@@ -1,0 +1,35 @@
+# HealthyForJerkoff
+
+**stay healthy for 🦌**
+
+一个开源的 Android 应用。每天记录健康习惯，赚取🦌币，用于记录有节制的 🦌。项目主旨是「保持健康生活的目的就是为了🦌」。
+
+已实现离线 Android 首版，后续可能开发网站。
+
+## 构建与测试
+
+需要 JDK 17 或 21、Android SDK 35。将 SDK 路径写入本地的 local.properties，然后运行 gradlew.bat assembleDebug。安装包位于 app/build/outputs/apk/debug/app-debug.apk。
+
+运行 gradlew.bat assembleRelease 构建签名安装包，产物位于 app/build/outputs/apk/release/app-release.apk。签名密钥与密码存放在本地 keystore/ 目录（已忽略），仓库内不包含；缺少该目录时仍可构建未签名包。应用图标为自适应矢量图标（深绿底、鹿头与硬币前景），源文件见 app/src/main/res/drawable/ic_launcher_foreground.xml 与 mipmap-anydpi-v26/。
+
+Windows 可运行 powershell -ExecutionPolicy Bypass -File scripts/test.ps1 执行业务核心测试。Android 静态检查入口为 gradlew.bat lintDebug。
+
+最新安装包见 [Releases](https://github.com/NeitherTourRest/HealthyForJerkoff/releases)。
+
+## 项目文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [产品需求](docs/product.md) | 产品目标、核心流程、功能范围和验收场景 |
+| [🦌币与借贷规则](docs/economy.md) | 收支、信用额度、定期、还款与称号 |
+| [设置与自定义](docs/cycles.md) | 健康事件、消费价格和银行参数的设置方式 |
+| [决策与待定问题](docs/decisions.md) | 已确认的决定、待定方案和后续讨论议题 |
+| [Android 界面设计](docs/frontend.md) | Figma 设计稿、应用导航和主要交互 |
+| [开发计划](docs/development.md) | 实施阶段、技术方案和首版实现决定 |
+| [验收说明](docs/acceptance.md) | 安装、测试结果、操作清单和当前限制 |
+
+讨论形成新决定时，同步更新对应的设计文档和决策记录。设计文档维护当前规则，决策记录保留决定的缘由与变更。正文中的「草案」供讨论，确认后再作为实现依据。
+
+## 许可证
+
+本项目使用 [MIT 许可证](LICENSE)。

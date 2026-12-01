@@ -1,0 +1,74 @@
+package org.healthyforjerkoff;
+
+import java.time.LocalDate;
+import java.io.*;
+
+public final class EngineTest {
+    static int passed;
+    static void check(boolean b) { if(!b)throw new AssertionError("Test "+(passed+1));passed++; }
+    static void reject(Runnable r) { try{r.run();throw new AssertionError("Expected rejection");}catch(IllegalArgumentException e){passed++;} }
+    public static void main(String[] args) throws Exception {
+        LocalDate day=LocalDate.of(2026,11,21);
+        Engine e=new Engine(day);
+        e.check("运动 30 分钟",day);check(e.cash==10);
+        reject(()->e.check("运动 30 分钟",day));check(e.cash==10);
+        reject(()->e.buy(day));check(e.cash==10);
+        e.borrow(false,50,day);check(e.cash==60 && e.loans.get(0).remaining()==60);
+        e.buy(day);check(e.cash==0);
+        e.borrow(true,100,day);check(e.cash==100);
+        e.repay(e.loans.get(0).id,20,day);check(e.cash==80 && e.loans.get(0).interest==0 && e.loans.get(0).principal==40);
+        e.advance(day.plusDays(7));check(e.cash==80 && e.bankBlocked(day.plusDays(7)));
+        check(e.round==200 && e.historical==200 && e.sharkTitle().equals("戒哥对你很失望"));
+        e.advance(day.plusDays(7));check(e.historical==200);
+        reject(()->e.borrow(false,1,day.plusDays(7)));
+        e.repay(e.loans.get(0).id,40,day.plusDays(7));check(!e.bankBlocked(day.plusDays(7)));
+        e.borrow(true,200,day.plusDays(7));check(e.cash==240);
+        e.repay(e.loans.get(1).id,200,day.plusDays(7));check(e.round==0 && e.historical==200);
+        e.advance(day.plusDays(14));check(e.round==400 && e.historical==600);
+        Engine d=new Engine(day);d.cash=101;d.deposit(101,day);check(d.cash==0);
+        d.advance(day.plusDays(14));check(d.cash==106 && d.deposits.get(0).paid);
+        d.advance(day.plusDays(14));check(d.cash==106);
+        d.updateConfig(150,false,15,10);
+        check(d.config.price==150 && !d.config.bank && d.config.bankRate==15 && d.config.bankDays==10);
+        d.advance(day.plusDays(56));check(d.config.price==150 && d.cash==106);
+        reject(()->d.advance(day));
+        Engine locked=new Engine(day);locked.borrow(false,20,day);reject(()->locked.deposit(10,day));
+        locked.config.bank=false;reject(()->locked.borrow(false,1,day));locked.borrow(true,1,day);check(locked.cash==21);
+
+        Engine custom=new Engine(day);
+        custom.addHabit("冥想 10 分钟",5);
+        check(custom.config.habits.get("冥想 10 分钟")==5);
+        reject(()->custom.addHabit("冥想 10 分钟",6));
+        reject(()->custom.addHabit("   ",6));
+        custom.check("冥想 10 分钟",day);
+        custom.updateHabit("冥想 10 分钟","冥想 15 分钟",8,day);
+        check(!custom.config.habits.containsKey("冥想 10 分钟") && custom.config.habits.get("冥想 15 分钟")==8);
+        check(custom.checked("冥想 15 分钟",day));
+        reject(()->custom.check("冥想 15 分钟",day));
+        custom.removeHabit("冥想 15 分钟");
+        check(!custom.config.habits.containsKey("冥想 15 分钟"));
+
+        Engine last=new Engine(day);
+        last.removeHabit("运动 30 分钟");last.removeHabit("完成饮食目标");
+        reject(()->last.removeHabit("睡够 7 小时"));
+
+        Engine legacy=new Engine(day);
+        legacy.checks.add("7|"+day+"|运动 30 分钟");
+        check(legacy.checked("运动 30 分钟",day));
+        reject(()->legacy.check("运动 30 分钟",day));
+
+        Engine performance=new Engine(day);
+        performance.check("运动 30 分钟",day);
+        performance.check("完成饮食目标",day);
+        performance.check("睡够 7 小时",day);
+        performance.advance(day.plusDays(1));
+        check(performance.dailyCompletion.size()==1 && performance.dailyCompletion.get(0)==1.0);
+        performance.advance(day.plusDays(1));
+        check(performance.dailyCompletion.size()==1 && performance.limit()==240);
+
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();new ObjectOutputStream(bytes).writeObject(e);
+        Engine restored=(Engine)new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())).readObject();
+        check(restored.cash==e.cash && restored.historical==e.historical && restored.loans.size()==e.loans.size() && restored.dailyCompletion!=null);
+        System.out.println("PASS "+passed+" core checks");
+    }
+}

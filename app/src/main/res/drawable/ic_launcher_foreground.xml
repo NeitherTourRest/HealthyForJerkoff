@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 方案 B：鹿头 + 币。素材按 1024 设计稿绘制，经组变换缩放进 108 视口安全圆。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="10.84" android:translateY="16.33" android:scaleX="0.07805" android:scaleY="0.07805">
+        <!-- 鹿耳 -->
+        <path android:fillColor="#DAF38D" android:pathData="M413.7,336.3 A58,34 -38 1 0 322.3,407.7 A58,34 -38 1 0 413.7,336.3 Z"/>
+        <path android:fillColor="#DAF38D" android:pathData="M610.3,336.3 A58,34 38 1 0 701.7,407.7 A58,34 38 1 0 610.3,336.3 Z"/>
+        <!-- 头部与口鼻 -->
+        <path android:fillColor="#DAF38D" android:pathData="M496,330 H528 A98,98 0 0 1 626,428 V452 A98,98 0 0 1 528,550 H496 A98,98 0 0 1 398,452 V428 A98,98 0 0 1 496,330 Z"/>
+        <path android:fillColor="#DAF38D" android:pathData="M508,468 H516 A72,72 0 0 1 588,540 V592 A72,72 0 0 1 516,664 H508 A72,72 0 0 1 436,592 V540 A72,72 0 0 1 508,468 Z"/>
+        <!-- 鹿角 -->
+        <path android:strokeColor="#DAF38D" android:strokeWidth="42" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
+            android:pathData="M462,348 Q402,278 388,168 M430,268 Q402,234 400,192 M408,258 Q372,236 354,196 M562,348 Q622,278 636,168 M594,268 Q622,234 624,192 M616,258 Q652,236 670,196"/>
+        <!-- 眼睛与鼻 -->
+        <path android:fillColor="#233E32" android:pathData="M453,432 A15,15 0 1 0 483,432 A15,15 0 1 0 453,432 Z"/>
+        <path android:fillColor="#233E32" android:pathData="M541,432 A15,15 0 1 0 571,432 A15,15 0 1 0 541,432 Z"/>
+        <path android:fillColor="#233E32" android:pathData="M482,592 A30,20 0 1 0 542,592 A30,20 0 1 0 482,592 Z"/>
+        <!-- 硬币：鹿角纹 -->
+        <path android:fillColor="#DAF38D" android:pathData="M558,700 A118,118 0 1 0 794,700 A118,118 0 1 0 558,700 Z"/>
+        <path android:strokeColor="#233E32" android:strokeWidth="13" android:fillColor="#00000000" android:pathData="M588,700 A88,88 0 1 0 764,700 A88,88 0 1 0 588,700 Z"/>
+        <path android:strokeColor="#233E32" android:strokeWidth="21" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
+            android:pathData="M641.4,734.6 Q676,700 676,655.9 M710.6,734.6 Q676,700 676,655.9 M654,690.6 Q641.4,681.1 639.8,665.4 M698,690.6 Q710.6,681.1 712.2,665.4"/>
+    </group>
+</vector>
