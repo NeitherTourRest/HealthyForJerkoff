@@ -126,17 +126,23 @@ public final class Engine implements Serializable {
         purchases=0;earned=0;spent=0;borrowed=0;interestPaid=0;
         if(ledger==null)return;
         for(String entry:ledger) {
-            int sep=entry.indexOf("  ");
-            if(sep<0)continue;
-            String text=entry.substring(sep+2);
-            if(text.startsWith("购买一次")) { purchases++;spent=Math.addExact(spent,amountAfter(text,'−')); }
-            else if(text.contains("放款")) borrowed=Math.addExact(borrowed,amountAfter(text,'+'));
-            else if(!text.startsWith("定期到期")) earned=Math.addExact(earned,amountAfter(text,'+'));
-            int at=text.indexOf("（利息 ");
-            if(at>=0) {
-                int end=text.indexOf('）',at);
-                if(end>at) interestPaid=Math.addExact(interestPaid,Long.parseLong(text.substring(at+4,end).trim()));
-            }
+            try {
+                int sep=entry.indexOf("  ");
+                if(sep<0)continue;
+                String text=entry.substring(sep+2);
+                if(text.startsWith("购买一次")) { purchases++;spent=Math.addExact(spent,amountAfter(text,'−')); }
+                else if(text.contains("放款")) borrowed=Math.addExact(borrowed,amountAfter(text,'+'));
+                else if(text.startsWith("主动还款")) {
+                    int at=text.indexOf("（利息 ");
+                    if(at>=0) {
+                        int end=text.indexOf('）',at);
+                        if(end>at) interestPaid=Math.addExact(interestPaid,Long.parseLong(text.substring(at+4,end).trim()));
+                    }
+                }
+                else if(text.startsWith("定期到期") || text.startsWith("存入定期") || text.contains("结算")
+                        || text.contains("结转") || text.contains("逾期")) { /* non-earning events */ }
+                else earned=Math.addExact(earned,amountAfter(text,'+'));
+            } catch(RuntimeException ignored) { /* skip malformed legacy lines */ }
         }
     }
     public void buy(LocalDate day) { advance(day); require(cash>=config.price,"金额不足"); cash-=config.price; purchases++; spent=Math.addExact(spent,config.price); log(day,"购买一次 🦌 −"+config.price); }

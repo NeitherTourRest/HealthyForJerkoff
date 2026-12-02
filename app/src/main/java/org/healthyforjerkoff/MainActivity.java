@@ -29,6 +29,11 @@ public final class MainActivity extends Activity {
         catch(Exception e) { new AlertDialog.Builder(this).setTitle("账户暂时无法打开").setMessage(e.getMessage()).setPositiveButton("关闭",(d,w)->finish()).setCancelable(false).show(); }
     }
     @Override protected void onResume() { super.onResume();if(state!=null) { try {state.advance(LocalDate.now());store.write(state);show();}catch(Exception e){toast(e.getMessage());} } }
+    @Override public void onBackPressed() {
+        String parent=tabOf(page);
+        if(!page.equals(parent)) { navigate(parent);return; }
+        super.onBackPressed();
+    }
 
     private int dp(int n) { return (int)(n*getResources().getDisplayMetrics().density); }
     private GradientDrawable shape(int fill,int radius) {
@@ -83,19 +88,19 @@ public final class MainActivity extends Activity {
     }
     private TextView action(LinearLayout p,String title,Runnable r) {
         TextView t=new TextView(this);t.setText(title);t.setTextSize(15);t.setTypeface(null,Typeface.BOLD);t.setTextColor(ink);
-        t.setGravity(Gravity.CENTER);t.setPadding(dp(16),dp(14),dp(16),dp(14));t.setBackground(shape(lime,16));
+        t.setGravity(Gravity.CENTER);t.setPadding(dp(16),dp(14),dp(16),dp(14));t.setMinHeight(dp(48));t.setBackground(shape(lime,16));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(12);p.addView(t,lp);
         t.setOnClickListener(v->r.run());return t;
     }
     private TextView outlineAction(LinearLayout p,String title,Runnable r) {
         TextView t=new TextView(this);t.setText(title);t.setTextSize(14);t.setTypeface(null,Typeface.BOLD);t.setTextColor(green);
-        t.setGravity(Gravity.CENTER);t.setPadding(dp(16),dp(12),dp(16),dp(12));t.setBackground(shape(white,14,lineC));
+        t.setGravity(Gravity.CENTER);t.setPadding(dp(16),dp(12),dp(16),dp(12));t.setMinHeight(dp(48));t.setBackground(shape(white,14,lineC));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);p.addView(t,lp);
         t.setOnClickListener(v->r.run());return t;
     }
     private TextView smallAction(String title,Runnable r) {
         TextView t=new TextView(this);t.setText(title);t.setTextSize(13);t.setTypeface(null,Typeface.BOLD);t.setTextColor(ink);
-        t.setGravity(Gravity.CENTER);t.setPadding(dp(14),dp(9),dp(14),dp(9));t.setBackground(shape(lime,12));
+        t.setGravity(Gravity.CENTER);t.setPadding(dp(14),dp(9),dp(14),dp(9));t.setMinHeight(dp(48));t.setBackground(shape(lime,12));
         t.setOnClickListener(v->r.run());return t;
     }
     private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
@@ -113,7 +118,8 @@ public final class MainActivity extends Activity {
         text(content,"stay healthy for 🦌",12,green);
         String parent=tabOf(page);
         if(!page.equals(parent)) {
-            TextView back=label("‹ 返回"+parent,13,green);back.setTypeface(null,Typeface.BOLD);back.setPadding(0,dp(2),0,dp(2));
+            TextView back=label("‹ 返回"+parent,13,green);back.setTypeface(null,Typeface.BOLD);back.setPadding(dp(2),dp(12),dp(2),dp(12));
+            back.setMinHeight(dp(48));
             back.setOnClickListener(v->navigate(parent));content.addView(back);
         }
         TextView title=text(content,page,30,ink);title.setTypeface(null,Typeface.BOLD);title.setPadding(0,0,0,dp(4));
@@ -131,7 +137,7 @@ public final class MainActivity extends Activity {
             t.setTextColor(on?ink:muted);t.setTypeface(null,on?Typeface.BOLD:Typeface.NORMAL);
             if(on)t.setBackground(shape(lime,14));
             t.setPadding(dp(10),dp(10),dp(10),dp(10));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(4),0,dp(4),0);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(4),0,dp(4),0);
             nav.addView(t,lp);t.setOnClickListener(v->navigate(tab));
         }
     }
@@ -277,9 +283,9 @@ public final class MainActivity extends Activity {
             TextView nameView=text(left,name,16,ink);nameView.setTypeface(null,Typeface.BOLD);
             left.addView(chip(sage,green,"+"+habit.getValue()+" 🦌币"),new LinearLayout.LayoutParams(-2,-2));
             line.addView(left,new LinearLayout.LayoutParams(0,-2,1));
-            TextView edit=label("编辑",13,green);edit.setTypeface(null,Typeface.BOLD);edit.setPadding(dp(8),dp(8),dp(8),dp(8));
+            TextView edit=label("编辑",13,green);edit.setTypeface(null,Typeface.BOLD);edit.setPadding(dp(8),dp(14),dp(8),dp(14));edit.setMinHeight(dp(48));
             edit.setOnClickListener(v->editHabit(name));line.addView(edit);
-            TextView del=label("删除",13,rust);del.setTypeface(null,Typeface.BOLD);del.setPadding(dp(8),dp(8),dp(8),dp(8));
+            TextView del=label("删除",13,rust);del.setTypeface(null,Typeface.BOLD);del.setPadding(dp(8),dp(14),dp(8),dp(14));del.setMinHeight(dp(48));
             del.setOnClickListener(v->confirm("删除健康事件","删除“"+name+"”？已经获得的🦌币不会追回。",s->s.removeHabit(name)));line.addView(del);
             event.addView(line);
         }

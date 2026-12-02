@@ -83,9 +83,28 @@ public final class EngineTest {
         ByteArrayOutputStream oldBytes=new ByteArrayOutputStream();new ObjectOutputStream(oldBytes).writeObject(legacyStats);
         Engine migrated=(Engine)new ObjectInputStream(new ByteArrayInputStream(oldBytes.toByteArray())).readObject();
         check(migrated.earned==10 && migrated.purchases==1 && migrated.spent==60 && migrated.borrowed==50 && migrated.interestPaid==5 && migrated.statsVersion==1);
+        migrated.earned=999;
         ByteArrayOutputStream againBytes=new ByteArrayOutputStream();new ObjectOutputStream(againBytes).writeObject(migrated);
         Engine migratedAgain=(Engine)new ObjectInputStream(new ByteArrayInputStream(againBytes.toByteArray())).readObject();
-        check(migratedAgain.earned==10 && migratedAgain.borrowed==50);
+        check(migratedAgain.earned==999 && migratedAgain.borrowed==50 && migratedAgain.statsVersion==1);
+
+        Engine weirdLedger=new Engine(day);
+        weirdLedger.ledger.add(day+"  周期结算 +500");
+        weirdLedger.ledger.add(day+"  第 1 期结算，结转余额 500");
+        weirdLedger.ledger.add(day+"  喝水（利息 abc） +10");
+        weirdLedger.ledger.add(day+"  主动还款 −20（利息 5）");
+        ByteArrayOutputStream weirdBytes=new ByteArrayOutputStream();new ObjectOutputStream(weirdBytes).writeObject(weirdLedger);
+        Engine weirdMigrated=(Engine)new ObjectInputStream(new ByteArrayInputStream(weirdBytes.toByteArray())).readObject();
+        check(weirdMigrated.earned==10 && weirdMigrated.interestPaid==5 && weirdMigrated.purchases==0);
+
+        Engine multi=new Engine(day);multi.cash=1000;
+        multi.borrow(false,100,day);
+        multi.repay(multi.loans.get(0).id,30,day);
+        multi.repay(multi.loans.get(0).id,10,day);
+        multi.borrow(true,10,day);
+        multi.repay(multi.loans.get(1).id,5,day);
+        multi.repay(multi.loans.get(1).id,15,day);
+        check(multi.interestPaid==30 && multi.borrowed==110 && multi.purchases==0);
 
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();new ObjectOutputStream(bytes).writeObject(e);
         Engine restored=(Engine)new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())).readObject();
