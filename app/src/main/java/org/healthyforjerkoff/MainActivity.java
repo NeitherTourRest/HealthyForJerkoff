@@ -2,11 +2,16 @@ package org.healthyforjerkoff;
 
 import android.app.*;
 import android.os.Bundle;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.animation.ObjectAnimator;
 import android.text.InputType;
 import android.view.*;
+import android.view.animation.OvershootInterpolator;
 import android.widget.*;
 import java.io.*;
 import java.time.LocalDate;
@@ -150,8 +155,72 @@ public final class MainActivity extends Activity {
             op.run(next);store.write(next);state=next;show();return true;
         }catch(Exception e){toast(e.getMessage());return false;}
     }
-    private void confirm(String title,String details,Operation op) {
-        new AlertDialog.Builder(this).setTitle(title).setMessage(details).setNegativeButton("取消",null).setPositiveButton("确认",(d,w)->transact(op)).show();
+    private void confirm(String title,String details,Operation op) { confirm(title,details,op,null); }
+    private void confirm(String title,String details,Operation op,Runnable after) {
+        new AlertDialog.Builder(this).setTitle(title).setMessage(details).setNegativeButton("取消",null)
+            .setPositiveButton("确认",(d,w)->{ if(transact(op) && after!=null) after.run(); }).show();
+    }
+    private Bitmap randomMeme() {
+        try {
+            String[] files=getAssets().list("memes");
+            if(files==null || files.length==0) return null;
+            String pick=files[new Random().nextInt(files.length)];
+            BitmapFactory.Options probe=new BitmapFactory.Options();probe.inJustDecodeBounds=true;
+            InputStream bounds=getAssets().open("memes/"+pick);
+            BitmapFactory.decodeStream(bounds,null,probe);bounds.close();
+            int sample=1;
+            while(Math.max(probe.outWidth,probe.outHeight)/sample>1200) sample*=2;
+            BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=sample;
+            InputStream in=getAssets().open("memes/"+pick);
+            Bitmap bitmap=BitmapFactory.decodeStream(in,null,opts);in.close();
+            return bitmap;
+        } catch(Exception e) { return null; }
+    }
+    private void celebrate() {
+        Dialog dialog=new Dialog(this,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        FrameLayout stage=new FrameLayout(this);
+        stage.setBackgroundColor(Color.argb(244,12,20,15));
+        View burst=new View(this);
+        GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setColor(Color.argb(55,218,243,141));
+        burst.setBackground(ring);
+        FrameLayout.LayoutParams burstLp=new FrameLayout.LayoutParams(dp(340),dp(340));burstLp.gravity=Gravity.CENTER;
+        stage.addView(burst,burstLp);
+        ImageView meme=new ImageView(this);
+        meme.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        Bitmap bitmap=randomMeme();
+        if(bitmap!=null) { meme.setImageBitmap(bitmap);meme.setContentDescription("随机表情包"); }
+        FrameLayout.LayoutParams memeLp=new FrameLayout.LayoutParams(-1,-1);
+        memeLp.setMargins(dp(20),dp(140),dp(20),dp(170));
+        stage.addView(meme,memeLp);
+        TextView banner=new TextView(this);
+        banner.setText("🦌 次数已到账");banner.setTextSize(26);banner.setTypeface(null,Typeface.BOLD);
+        banner.setTextColor(lime);banner.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams bannerLp=new FrameLayout.LayoutParams(-1,-2);bannerLp.gravity=Gravity.TOP;bannerLp.topMargin=dp(56);
+        stage.addView(banner,bannerLp);
+        TextView hint=new TextView(this);
+        hint.setText("点击任意处继续");hint.setTextSize(13);hint.setTextColor(Color.rgb(159,179,166));hint.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams hintLp=new FrameLayout.LayoutParams(-1,-2);hintLp.gravity=Gravity.BOTTOM;hintLp.bottomMargin=dp(42);
+        stage.addView(hint,hintLp);
+        View flash=new View(this);
+        flash.setBackgroundColor(Color.WHITE);flash.setAlpha(0f);flash.setClickable(false);
+        stage.addView(flash,new FrameLayout.LayoutParams(-1,-1));
+        dialog.setContentView(stage);
+        dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        dialog.setCanceledOnTouchOutside(true);
+        stage.setOnClickListener(v->dialog.dismiss());
+        dialog.show();
+        meme.setScaleX(0.15f);meme.setScaleY(0.15f);meme.setRotation(-16f);meme.setAlpha(0f);
+        meme.animate().alpha(1f).scaleX(1.08f).scaleY(1.08f).rotation(3f)
+            .setDuration(320).setInterpolator(new OvershootInterpolator(2.4f))
+            .withEndAction(()->{
+                meme.animate().scaleX(1f).scaleY(1f).rotation(0f).setDuration(170).start();
+                ObjectAnimator shake=ObjectAnimator.ofFloat(meme,View.TRANSLATION_X,0f,-22f,22f,-16f,16f,-8f,8f,0f);
+                shake.setDuration(520);shake.setStartDelay(40);shake.start();
+            }).start();
+        burst.setScaleX(0.2f);burst.setScaleY(0.2f);burst.setAlpha(0f);
+        burst.animate().scaleX(1.5f).scaleY(1.5f).alpha(1f).setDuration(520).start();
+        flash.animate().alpha(0.9f).setDuration(80)
+            .withEndAction(()->flash.animate().alpha(0f).setDuration(300).start()).start();
     }
     private long debt() { return state.loans.stream().mapToLong(Engine.Loan::remaining).sum(); }
     private void today() {
@@ -161,7 +230,7 @@ public final class MainActivity extends Activity {
         text(hero,"一次 🦌 今日价 · "+state.config.price+" 🦌币",12,lime);
         action(hero,"购买一次 🦌 · "+state.config.price,()->{
             if(state.cash<state.config.price){toast("金额不足");return;}
-            confirm("购买一次 🦌","支付 "+state.config.price+" 🦌币",s->s.buy(LocalDate.now()));
+            confirm("购买一次 🦌","支付 "+state.config.price+" 🦌币",s->s.buy(LocalDate.now()),this::celebrate);
         });
         LocalDate now=LocalDate.now();
         int total=state.config.habits.size(),done=0;
