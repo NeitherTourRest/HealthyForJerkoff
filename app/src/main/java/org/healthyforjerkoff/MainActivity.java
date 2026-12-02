@@ -237,8 +237,10 @@ public final class MainActivity extends Activity {
         for(String habit:state.config.habits.keySet()) if(state.checked(habit,now)) done++;
         LinearLayout progress=card();
         LinearLayout head=row();
-        TextView headTitle=strong(head,"今日打卡",17,ink);head.addView(headTitle,new LinearLayout.LayoutParams(0,-2,1));
-        TextView count=stat(head,done+"/"+total,15,green);head.addView(count);
+        TextView headTitle=label("今日打卡",17,ink);headTitle.setTypeface(null,Typeface.BOLD);
+        head.addView(headTitle,new LinearLayout.LayoutParams(0,-2,1));
+        TextView count=label(done+"/"+total,15,green);count.setTypeface(Typeface.create(Typeface.MONOSPACE,Typeface.BOLD));
+        head.addView(count);
         progress.addView(head);
         LinearLayout track=new LinearLayout(this);track.setOrientation(LinearLayout.HORIZONTAL);track.setBackground(shape(sage,5));
         View fill=new View(this);fill.setBackground(shape(lime,5));
@@ -292,7 +294,8 @@ public final class MainActivity extends Activity {
         if(state.deposits.isEmpty()) hint(deposits,"暂无定期");
         for(Engine.Deposit d:state.deposits) {
             LinearLayout line=row();
-            TextView v=stat(line,d.principal+" 🦌币",15,ink);line.addView(v,new LinearLayout.LayoutParams(0,-2,1));
+            TextView v=label(d.principal+" 🦌币",15,ink);v.setTypeface(Typeface.create(Typeface.MONOSPACE,Typeface.BOLD));
+            line.addView(v,new LinearLayout.LayoutParams(0,-2,1));
             line.addView(chip(sage,d.paid?green:muted,d.paid?"已到期":"锁定中 · "+d.due));
             deposits.addView(line);
         }
@@ -334,7 +337,7 @@ public final class MainActivity extends Activity {
             LinearLayout line=row();
             TextView d=label(date,11,muted);d.setTypeface(Typeface.MONOSPACE);d.setWidth(dp(82));
             line.addView(d);
-            TextView t=text(line,what,14,ink);line.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+            TextView t=label(what,14,ink);line.addView(t,new LinearLayout.LayoutParams(0,-2,1));
             c.addView(line);
             if(i>0)divider(c);
         }
@@ -361,12 +364,12 @@ public final class MainActivity extends Activity {
         section("消费与借贷");
         LinearLayout general=card();
         LinearLayout priceRow=row();
-        TextView priceLabel=text(priceRow,"一次 🦌 价格",15,ink);priceRow.addView(priceLabel,new LinearLayout.LayoutParams(0,-2,1));
-        TextView price=text(priceRow,state.config.price+" 🦌币",15,green);price.setTypeface(Typeface.create(Typeface.MONOSPACE,Typeface.BOLD));priceRow.addView(price);
+        TextView priceLabel=label("一次 🦌 价格",15,ink);priceRow.addView(priceLabel,new LinearLayout.LayoutParams(0,-2,1));
+        TextView price=label(state.config.price+" 🦌币",15,green);price.setTypeface(Typeface.create(Typeface.MONOSPACE,Typeface.BOLD));priceRow.addView(price);
         general.addView(priceRow);
         divider(general);
         LinearLayout bankRow=row();
-        TextView bankLabel=text(bankRow,"银行贷款",15,ink);bankRow.addView(bankLabel,new LinearLayout.LayoutParams(0,-2,1));
+        TextView bankLabel=label("银行贷款",15,ink);bankRow.addView(bankLabel,new LinearLayout.LayoutParams(0,-2,1));
         bankRow.addView(chip(sage,state.config.bank?green:muted,state.config.bank?"已开启":"已关闭"));
         general.addView(bankRow);
         hint(general,"利率 "+state.config.bankRate+"% · 期限 "+state.config.bankDays+" 天");
@@ -431,7 +434,7 @@ public final class MainActivity extends Activity {
             for(String t:state.titles) {
                 LinearLayout line=row();
                 line.addView(chip(sage,green,"称号"),new LinearLayout.LayoutParams(-2,-2));
-                TextView name=text(line,t,14,ink);name.setPadding(dp(10),0,0,0);line.addView(name);
+                TextView name=label(t,14,ink);name.setPadding(dp(10),0,0,0);line.addView(name);
                 titles.addView(line);
             }
         }
