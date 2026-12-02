@@ -106,6 +106,19 @@ public final class EngineTest {
         multi.repay(multi.loans.get(1).id,15,day);
         check(multi.interestPaid==30 && multi.borrowed==110 && multi.purchases==0);
 
+        Engine saved=(Engine)new ObjectInputStream(new FileInputStream("tests/fixtures/account-0.2.0.bin")).readObject();
+        check(saved.config.habits.get("冥想 10 分钟")==5 && saved.config.price==45 && saved.config.bankRate==15);
+        check(saved.cash==123 && saved.checked("冥想 10 分钟",LocalDate.of(2026,11,25)));
+        check(saved.checked("运动 30 分钟",LocalDate.of(2026,11,24)));
+        check(saved.loans.size()==1 && saved.deposits.size()==1);
+        check(saved.earned==15 && saved.purchases==1 && saved.spent==60 && saved.borrowed==50 && saved.interestPaid==5 && saved.statsVersion==1);
+
+        Engine oldSave=(Engine)new ObjectInputStream(new FileInputStream("tests/fixtures/account-0.1.0.bin")).readObject();
+        check(oldSave.config.habits.get("晨跑 20 分钟")==12 && oldSave.config.price==80 && oldSave.cash==321);
+        check(oldSave.checked("晨跑 20 分钟",LocalDate.of(2026,11,10)));
+        check(oldSave.loans.size()==1 && oldSave.deposits.size()==1);
+        check(oldSave.earned==12 && oldSave.purchases==1 && oldSave.spent==80 && oldSave.borrowed==100 && oldSave.interestPaid==50 && oldSave.statsVersion==1);
+
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();new ObjectOutputStream(bytes).writeObject(e);
         Engine restored=(Engine)new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())).readObject();
         check(restored.cash==e.cash && restored.historical==e.historical && restored.loans.size()==e.loans.size() && restored.dailyCompletion!=null);

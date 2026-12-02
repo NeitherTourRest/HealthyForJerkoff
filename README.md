@@ -18,6 +18,12 @@ Windows 可运行 powershell -ExecutionPolicy Bypass -File scripts/test.ps1 执�
 
 最新安装包见 [Releases](https://github.com/NeitherTourRest/HealthyForJerkoff/releases)。
 
+## 升级与数据
+
+覆盖安装同签名的 Release 包会保留本地账户，包括自定义健康事件、打卡记录、余额、贷款和定期。升级时请勿卸载应用；卸载会清除全部数据。Debug 包与 Release 包签名不同，不能相互覆盖；日常使用请始终安装 Releases 中的签名包。
+
+核心测试会加载 `tests/fixtures/` 中 0.1.0 与 0.2.0 格式的存档样本，确保后续版本升级后事件和历史数据仍然保留。
+
 ## 项目文档
 
 | 文档 | 内容 |
