@@ -8,6 +8,17 @@
 
 已实现离线 Android 首版，后续可能开发网站。
 
+## 界面预览
+
+| 今日 | 钱包 | 我的 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/today.jpg" width="240" alt="今日：打卡与购买"> | <img src="docs/screenshots/wallet.jpg" width="240" alt="钱包：账单与借贷"> | <img src="docs/screenshots/profile.jpg" width="240" alt="我的：累计统计"> |
+| 打卡赚币，查看今日进度 | 账单、借贷与定期存款 | 累计统计与设置入口 |
+| <img src="docs/screenshots/settings.jpg" width="240" alt="设置：健康事件管理"> | <img src="docs/screenshots/bank-loan.jpg" width="240" alt="银行贷款"> | <img src="docs/screenshots/guide.jpg" width="240" alt="玩法说明"> |
+| 逐项添加、编辑健康事件 | 主动借款与手动还款 | 一屏了解核心玩法 |
+
+截图来自 v0.4.1。
+
 ## 构建与测试
 
 需要 JDK 17 或 21、Android SDK 35。将 SDK 路径写入本地的 local.properties，然后运行 gradlew.bat assembleDebug。安装包位于 app/build/outputs/apk/debug/app-debug.apk。
