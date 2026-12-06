@@ -557,7 +557,8 @@ public final class MainActivity extends Activity {
         }
     }
     private LinearLayout.LayoutParams tileParams(boolean left) {
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(132),1);
+        float scale=Math.min(1.5f,Math.max(1f,getResources().getConfiguration().fontScale));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(Math.round(132*scale)),1);
         lp.setMargins(left?0:dp(6),0,left?dp(6):0,dp(12));
         return lp;
     }
@@ -567,8 +568,9 @@ public final class MainActivity extends Activity {
         TextView icon=new TextView(this);icon.setText(emoji);icon.setTextSize(18);icon.setGravity(Gravity.CENTER);
         icon.setBackground(shape(sage,12));
         tile.addView(icon,new LinearLayout.LayoutParams(dp(38),dp(38)));
-        TextView t=label(title,15,ink);t.setTypeface(null,Typeface.BOLD);t.setPadding(0,dp(10),0,0);tile.addView(t);
-        TextView s=label(subtitle,11,muted);s.setMaxLines(2);tile.addView(s);
+        TextView t=label(title,15,ink);t.setTypeface(null,Typeface.BOLD);t.setPadding(0,dp(10),0,0);
+        t.setMaxLines(1);t.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(t);
+        TextView s=label(subtitle,11,muted);s.setMaxLines(2);s.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(s);
         tile.setOnClickListener(v->action.run());
         return tile;
     }
@@ -642,7 +644,8 @@ public final class MainActivity extends Activity {
             if(!on)for(Ach other:defs) if(other.chain.equals(def.chain)&&other.threshold>def.threshold&&active.contains(other.id)){surpassed=true;break;}
             LinearLayout entry=new LinearLayout(this);entry.setOrientation(LinearLayout.VERTICAL);entry.setPadding(0,dp(8),0,dp(8));
             LinearLayout top=row();
-            TextView badge=achBadge(def);badge.setAlpha(on?1f:surpassed?0.75f:0.5f);
+            TextView badge=achBadge(def);
+            if(!on)badge.getBackground().setAlpha(surpassed?190:140);
             top.addView(badge);
             View spacer=new View(this);top.addView(spacer,new LinearLayout.LayoutParams(0,-2,1));
             String status=on?"已解锁":surpassed?"已进阶":"未解锁";
@@ -652,7 +655,7 @@ public final class MainActivity extends Activity {
             long progress=achProgress(def.id);
             long capped=Math.min(progress,def.threshold);
             LinearLayout track=new LinearLayout(this);track.setOrientation(LinearLayout.HORIZONTAL);track.setBackground(shape(sage,3));
-            View fill=new View(this);fill.setBackground(shape(on?green:lineC,3));
+            View fill=new View(this);fill.setBackground(shape(on?green:Color.rgb(154,166,148),3));
             track.addView(fill,new LinearLayout.LayoutParams(0,dp(6),Math.max(0,capped)));
             if(capped<def.threshold)track.addView(new View(this),new LinearLayout.LayoutParams(0,dp(6),def.threshold-capped));
             LinearLayout.LayoutParams trackLp=new LinearLayout.LayoutParams(-1,dp(6));trackLp.topMargin=dp(8);entry.addView(track,trackLp);
@@ -697,7 +700,7 @@ public final class MainActivity extends Activity {
                 GradientDrawable cellBg=shape(healthColor(health),10);
                 if(date.equals(today))cellBg.setStroke(dp(2),health>=75?lime:green);
                 else if(date.equals(calSelected))cellBg.setStroke(dp(2),ink);
-                cell.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(45,35,62,50)),cellBg,shape(Color.WHITE,10)));
+                cell.setBackground(new RippleDrawable(ColorStateList.valueOf(health>=75?Color.argb(90,255,255,255):Color.argb(45,35,62,50)),cellBg,shape(Color.WHITE,10)));
                 cell.setTextColor(health>=75?white:ink);
                 if(date.isAfter(today))cell.setAlpha(0.35f);
                 cell.setOnClickListener(v->{calSelected=date;scrollToCalendarDetail=true;show();});
