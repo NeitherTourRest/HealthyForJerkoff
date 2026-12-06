@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.animation.ObjectAnimator;
@@ -15,6 +16,7 @@ import android.view.animation.OvershootInterpolator;
 import android.widget.*;
 import java.io.*;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.*;
 
 public final class MainActivity extends Activity {
@@ -22,6 +24,8 @@ public final class MainActivity extends Activity {
     private Store store;
     private LinearLayout content;
     private String page="今日";
+    private int calYear,calMonth;
+    private LocalDate calSelected;
     private final int paper=Color.rgb(245,246,239), white=Color.WHITE, ink=Color.rgb(32,42,36),
             muted=Color.rgb(88,102,92), green=Color.rgb(35,62,50), lime=Color.rgb(218,243,141),
             sage=Color.rgb(231,239,223), lineC=Color.rgb(227,231,219), rust=Color.rgb(154,57,47),
@@ -131,6 +135,7 @@ public final class MainActivity extends Activity {
         switch(page) {
             case "今日": today();break; case "钱包":wallet();break;case "设置":settings();break;
             case "银行贷款":case "高利贷":loans();break;case "账单":ledger();break;
+            case "健康日历":calendar();break;case "成就":achievements();break;
             case "玩法说明":guide();break;default:profile();
         }
         View topLine=new View(this);topLine.setBackgroundColor(lineC);root.addView(topLine,new LinearLayout.LayoutParams(-1,dp(1)));
@@ -343,24 +348,53 @@ public final class MainActivity extends Activity {
         }
     }
     private void settings() {
-        section("健康事件");
-        LinearLayout add=card();
-        hint(add,"保存后立即出现在今日打卡");
-        action(add,"＋ 添加事件",()->editHabit(null));
-        for(Map.Entry<String,Integer> habit:state.config.habits.entrySet()) {
-            String name=habit.getKey();
-            LinearLayout event=card();
-            LinearLayout line=row();
-            LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);
-            TextView nameView=text(left,name,16,ink);nameView.setTypeface(null,Typeface.BOLD);
-            left.addView(chip(sage,green,"+"+habit.getValue()+" 🦌币"),new LinearLayout.LayoutParams(-2,-2));
-            line.addView(left,new LinearLayout.LayoutParams(0,-2,1));
-            TextView edit=label("编辑",13,green);edit.setTypeface(null,Typeface.BOLD);edit.setPadding(dp(8),dp(14),dp(8),dp(14));edit.setMinHeight(dp(48));
-            edit.setOnClickListener(v->editHabit(name));line.addView(edit);
-            TextView del=label("删除",13,rust);del.setTypeface(null,Typeface.BOLD);del.setPadding(dp(8),dp(14),dp(8),dp(14));del.setMinHeight(dp(48));
-            del.setOnClickListener(v->confirm("删除健康事件","删除“"+name+"”？已经获得的🦌币不会追回。",s->s.removeHabit(name)));line.addView(del);
-            event.addView(line);
+        section("模式");
+        LinearLayout modes=card();
+        hint(modes,"切换模式只改变价格与银行设置，不影响事件");
+        for(Engine.Mode mode:state.modes) {
+            String name=mode.name;
+            LinearLayout line=row();line.setPadding(0,dp(10),0,dp(10));
+            LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+            TextView nameView=label(name,16,ink);nameView.setTypeface(null,Typeface.BOLD);col.addView(nameView);
+            hint(col,mode.price+" 🦌币 / 次 · 银行 "+mode.bankRate+"% · "+mode.bankDays+" 天"+(mode.builtin?" · 内置":""));
+            line.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+            if(name.equals(state.currentModeName())) line.addView(chip(sage,green,"当前"));
+            if(!mode.builtin) {
+                TextView del=label("删除",13,rust);del.setTypeface(null,Typeface.BOLD);del.setPadding(dp(8),dp(14),dp(8),dp(14));del.setMinHeight(dp(48));
+                del.setOnClickListener(v->confirm("删除模式","删除自定义模式“"+name+"”？",s->s.removeMode(name)));
+                line.addView(del);
+            }
+            line.setOnClickListener(v->confirm("切换到"+name,"一次 🦌 "+mode.price+" 🦌币\n银行贷款 "+(mode.bank?"开启":"关闭")+" · "+mode.bankRate+"% · "+mode.bankDays+" 天",s->s.applyMode(name)));
+            modes.addView(line);
+            divider(modes);
         }
+        outlineAction(modes,"保存当前设置为模式",this::saveModeDialog);
+        section("事件池");
+        LinearLayout pool=card();
+        hint(pool,"启用的事件会出现在今日打卡，停用不会删除");
+        for(Map.Entry<String,Integer> entry:state.habitPool.entrySet()) {
+            String name=entry.getKey();
+            boolean active=state.config.habits.containsKey(name);
+            LinearLayout line=row();line.setPadding(0,dp(8),0,dp(8));
+            LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+            TextView nameView=label(name,15,active?ink:muted);nameView.setTypeface(null,Typeface.BOLD);col.addView(nameView);
+            LinearLayout links=row();
+            links.addView(chip(sage,green,"+"+entry.getValue()+" 🦌币"),new LinearLayout.LayoutParams(-2,-2));
+            TextView edit=label("编辑",12,green);edit.setTypeface(null,Typeface.BOLD);edit.setPadding(dp(10),dp(6),dp(10),dp(6));edit.setMinHeight(dp(40));
+            edit.setOnClickListener(v->editPoolEvent(name));links.addView(edit);
+            TextView del=label("删除",12,rust);del.setTypeface(null,Typeface.BOLD);del.setPadding(dp(10),dp(6),dp(10),dp(6));del.setMinHeight(dp(40));
+            del.setOnClickListener(v->confirm("从事件池删除","删除“"+name+"”？若已启用，会同时从今日打卡移除。",s->s.removeEvent(name)));links.addView(del);
+            col.addView(links);
+            line.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+            Switch sw=new Switch(this);sw.setChecked(active);sw.setMinHeight(dp(48));
+            sw.setThumbTintList(ColorStateList.valueOf(active?green:lineC));
+            sw.setTrackTintList(ColorStateList.valueOf(active?sage:lineC));
+            sw.setOnCheckedChangeListener((b,checked)->{ if(!transact(s->s.setEventActive(name,checked)))show(); });
+            line.addView(sw);
+            pool.addView(line);
+            divider(pool);
+        }
+        action(pool,"＋ 添加事件",()->editPoolEvent(null));
         section("消费与借贷");
         LinearLayout general=card();
         LinearLayout priceRow=row();
@@ -375,18 +409,28 @@ public final class MainActivity extends Activity {
         hint(general,"利率 "+state.config.bankRate+"% · 期限 "+state.config.bankDays+" 天");
         outlineAction(general,"修改设置",this::editGeneralSettings);
     }
-    private void editHabit(String oldName) {
+    private void saveModeDialog() {
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(24),0,dp(24),0);
+        EditText name=field(form,"模式名称","",false);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("保存当前设置为模式").setView(form).setNegativeButton("取消",null).setPositiveButton("保存",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
+            String clean=name.getText().toString().trim();
+            if(clean.isEmpty()){name.setError("请输入模式名称");return;}
+            if(transact(s->s.saveMode(clean)))dialog.dismiss();
+        }));dialog.show();
+    }
+    private void editPoolEvent(String oldName) {
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(24),0,dp(24),0);
         EditText name=field(form,"事件名称",oldName==null?"":oldName,false);
-        EditText reward=field(form,"奖励币数",oldName==null?"":String.valueOf(state.config.habits.get(oldName)),true);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(oldName==null?"添加健康事件":"编辑健康事件").setView(form).setNegativeButton("取消",null).setPositiveButton("保存",null).create();
+        EditText reward=field(form,"奖励币数",oldName==null?"":String.valueOf(state.habitPool.get(oldName)),true);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(oldName==null?"添加到事件池":"编辑事件").setView(form).setNegativeButton("取消",null).setPositiveButton("保存",null).create();
         dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{
             try{
                 String clean=name.getText().toString().trim();
                 if(clean.isEmpty()){name.setError("请输入事件名称");return;}
                 int coins=Integer.parseInt(reward.getText().toString());
                 if(coins<=0){reward.setError("请输入正整数");return;}
-                boolean saved=transact(s->{if(oldName==null)s.addHabit(clean,coins);else s.updateHabit(oldName,clean,coins,LocalDate.now());});
+                boolean saved=transact(s->{if(oldName==null)s.addEvent(clean,coins);else s.updateEvent(oldName,clean,coins,LocalDate.now());});
                 if(saved)dialog.dismiss();
             }catch(NumberFormatException e){reward.setError("请输入有效正整数");}
         }));dialog.show();
@@ -408,26 +452,48 @@ public final class MainActivity extends Activity {
         }));dialog.show();
     }
     private EditText field(LinearLayout form,String label,String value,boolean numeric) {text(form,label,14,ink);EditText e=new EditText(this);e.setText(value);e.setInputType(numeric?InputType.TYPE_CLASS_NUMBER:InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);form.addView(e);return e;}
-    private void statCell(LinearLayout parent,String name,long value,String unit) {
+    private void statCell(LinearLayout parent,String name,String value,String unit) {
         LinearLayout cell=new LinearLayout(this);cell.setOrientation(LinearLayout.VERTICAL);
         text(cell,name,11,muted);
-        TextView v=text(cell,String.valueOf(value),22,ink);v.setTypeface(Typeface.create(Typeface.MONOSPACE,Typeface.BOLD));v.setPadding(0,dp(2),0,dp(2));
+        TextView v=text(cell,value,22,ink);v.setTypeface(Typeface.create(Typeface.MONOSPACE,Typeface.BOLD));v.setPadding(0,dp(2),0,dp(2));
         text(cell,unit,11,muted);
         parent.addView(cell,new LinearLayout.LayoutParams(0,-2,1));
     }
     private void profile() {
+        LocalDate now=LocalDate.now();
         LinearLayout hero=card();hero.setBackground(hero());hero.setElevation(dp(3));
         text(hero,"累计记录",12,lime);
         TextView big=text(hero,state.purchases+" 次 🦌",34,white);big.setTypeface(null,Typeface.BOLD);big.setPadding(0,dp(2),0,dp(2));
-        text(hero,state.bankBlocked(LocalDate.now())?"老赖 · 银行贷款暂停":"银行信用正常",12,lime);
+        text(hero,state.bankBlocked(now)?"老赖 · 银行贷款暂停":"银行信用正常",12,lime);
         if(!state.sharkTitle().isEmpty()) text(hero,state.sharkTitle(),12,white);
         section("统计");
         LinearLayout grid=card();
-        LinearLayout r1=row();statCell(r1,"累计赚取",state.earned,"🦌币");vDivider(r1);statCell(r1,"累计消费",state.spent,"🦌币");grid.addView(r1);
+        LinearLayout r1=row();statCell(r1,"累计赚取",String.valueOf(state.earned),"🦌币");vDivider(r1);statCell(r1,"累计消费",String.valueOf(state.spent),"🦌币");grid.addView(r1);
         divider(grid);
-        LinearLayout r2=row();statCell(r2,"累计借贷",state.borrowed,"🦌币");vDivider(r2);statCell(r2,"累计利息",state.interestPaid,"🦌币");grid.addView(r2);
+        LinearLayout r2=row();statCell(r2,"累计借贷",String.valueOf(state.borrowed),"🦌币");vDivider(r2);statCell(r2,"累计利息",String.valueOf(state.interestPaid),"🦌币");grid.addView(r2);
         divider(grid);
-        LinearLayout r3=row();statCell(r3,"打卡次数",state.checks.size(),"次");vDivider(r3);statCell(r3,"当前负债",debt(),"🦌币");grid.addView(r3);
+        LinearLayout r3=row();statCell(r3,"打卡次数",String.valueOf(state.checks.size()),"次");vDivider(r3);statCell(r3,"当前负债",String.valueOf(debt()),"🦌币");grid.addView(r3);
+        divider(grid);
+        long since=state.daysSinceLastPurchase(now);
+        LinearLayout r4=row();
+        statCell(r4,"距上次 🦌",since<0?"从未":String.valueOf(since),since<0?"距安装 "+state.daysSinceCreated(now)+" 天":"天");
+        vDivider(r4);
+        statCell(r4,"已坚持",String.valueOf(state.daysSinceCreated(now)),"天");
+        grid.addView(r4);
+        section("成就");
+        LinearLayout achCard=card();
+        List<String> active=state.currentAchievements(now);
+        if(active.isEmpty()) hint(achCard,"继续打卡或戒🦌，解锁第一个称号");
+        else for(String id:active) {
+            Ach def=achById(id);
+            if(def==null)continue;
+            LinearLayout line=row();line.setPadding(0,dp(6),0,dp(6));
+            line.addView(achBadge(def));
+            TextView tag=label(def.permanent?"永久":"暂时",11,def.permanent?green:muted);tag.setPadding(dp(8),0,0,0);line.addView(tag);
+            achCard.addView(line);
+        }
+        divider(achCard);
+        menuRow(achCard,"全部成就","9 个称号 · 永久与暂时",()->navigate("成就"));
         if(!state.titles.isEmpty()) {
             section("称号记录");
             LinearLayout titles=card();
@@ -440,17 +506,187 @@ public final class MainActivity extends Activity {
         }
         section("设置");
         LinearLayout settings=card();
-        menuRow(settings,"健康事件","已启用 "+state.config.habits.size()+" 项",()->navigate("设置"));
+        menuRow(settings,"模式与事件池","当前模式 "+state.currentModeName()+" · 已启用 "+state.config.habits.size()+"/"+state.habitPool.size()+" 项",()->navigate("设置"));
         divider(settings);
         menuRow(settings,"消费与借贷","一次 🦌 "+state.config.price+" 🦌币 · 银行贷款"+(state.config.bank?"开启":"关闭"),()->navigate("设置"));
         section("更多");
         LinearLayout more=card();
+        menuRow(more,"健康日历","按天查看健康指数与事件",()->navigate("健康日历"));
+        divider(more);
         menuRow(more,"玩法说明","打卡、赚币、借贷与定期",()->navigate("玩法说明"));
+    }
+    private static final class Ach {
+        final String id,name,condition,emoji,chain,unit;
+        final boolean permanent;
+        final int threshold,bg,fg;
+        Ach(String id,String name,String condition,String emoji,String chain,String unit,boolean permanent,int threshold,int bg,int fg) {
+            this.id=id;this.name=name;this.condition=condition;this.emoji=emoji;this.chain=chain;this.unit=unit;
+            this.permanent=permanent;this.threshold=threshold;this.bg=bg;this.fg=fg;
+        }
+    }
+    private List<Ach> achDefs() {
+        List<Ach> defs=new ArrayList<>();
+        defs.add(new Ach("daoge","导哥","累计 🦌 78 次","🦌","dao","次",true,78,Color.rgb(247,235,200),Color.rgb(138,106,31)));
+        defs.add(new Ach("zilv","自律哥","连续 7 天完成全部打卡","✅","full","天",false,7,sage,green));
+        defs.add(new Ach("jiankang","健康哥哥","连续 30 天完成全部打卡","💪","full","天",false,30,green,lime));
+        defs.add(new Ach("xianzhe","贤者","距上次 🦌 满 7 天","🧘","abstain","天",false,7,Color.rgb(240,234,251),Color.rgb(89,58,119)));
+        defs.add(new Ach("daxianzhe","大贤者","距上次 🦌 满 30 天","✨","abstain","天",false,30,Color.rgb(227,214,247),Color.rgb(74,46,99)));
+        defs.add(new Ach("shengxian","圣贤","距上次 🦌 满 90 天","🌟","abstain","天",false,90,Color.rgb(247,235,200),Color.rgb(138,106,31)));
+        defs.add(new Ach("tongshen","铜肾","连续 3 天每天 🦌","🥉","kidney","天",false,3,Color.rgb(243,226,211),Color.rgb(138,75,42)));
+        defs.add(new Ach("tieshen","铁肾","连续 7 天每天 🦌","🥈","kidney","天",false,7,Color.rgb(236,239,240),Color.rgb(74,90,96)));
+        defs.add(new Ach("zuanshishen","钻石肾","连续 30 天每天 🦌","💎","kidney","天",false,30,Color.rgb(227,243,248),Color.rgb(46,107,133)));
+        return defs;
+    }
+    private Ach achById(String id) {
+        for(Ach def:achDefs()) if(def.id.equals(id))return def;
+        return null;
+    }
+    private long achProgress(String id) {
+        LocalDate now=LocalDate.now();
+        switch(id) {
+            case "daoge": return state.purchases;
+            case "zilv": case "jiankang": return state.allCompleteStreak(now);
+            case "xianzhe": case "daxianzhe": case "shengxian": {
+                long days=state.daysSinceLastPurchase(now);
+                return days<0?state.daysSinceCreated(now):days;
+            }
+            case "tongshen": case "tieshen": case "zuanshishen": return state.purchaseDayStreak(now);
+        }
+        return 0;
+    }
+    private TextView achBadge(Ach def) {
+        TextView badge=new TextView(this);badge.setText(def.emoji+" "+def.name);badge.setTextSize(14);badge.setTypeface(null,Typeface.BOLD);
+        badge.setTextColor(def.fg);badge.setBackground(shape(def.bg,12));badge.setPadding(dp(12),dp(7),dp(12),dp(7));
+        return badge;
+    }
+    private void achievements() {
+        LocalDate now=LocalDate.now();
+        List<String> active=state.currentAchievements(now);
+        List<Ach> defs=achDefs();
+        LinearLayout summary=card();
+        TextView head=text(summary,"已解锁 "+active.size()+" / "+defs.size(),18,ink);head.setTypeface(null,Typeface.BOLD);
+        hint(summary,active.isEmpty()?"继续打卡或保持自律，解锁第一个称号":"暂时成就需要持续满足条件，条件失效会消失");
+        LinearLayout list=card();
+        for(int i=0;i<defs.size();i++) {
+            Ach def=defs.get(i);
+            boolean on=active.contains(def.id);
+            boolean surpassed=false;
+            if(!on)for(Ach other:defs) if(other.chain.equals(def.chain)&&other.threshold>def.threshold&&active.contains(other.id)){surpassed=true;break;}
+            LinearLayout entry=new LinearLayout(this);entry.setOrientation(LinearLayout.VERTICAL);entry.setPadding(0,dp(8),0,dp(8));
+            LinearLayout top=row();
+            top.addView(achBadge(def));
+            View spacer=new View(this);top.addView(spacer,new LinearLayout.LayoutParams(0,-2,1));
+            String status=on?"已解锁":surpassed?"已进阶":"未解锁";
+            top.addView(chip(on?lime:surpassed?Color.rgb(240,234,251):sage,on?ink:surpassed?Color.rgb(89,58,119):muted,status));
+            entry.addView(top);
+            text(entry,def.condition+" · "+(def.permanent?"永久":"暂时"),13,muted);
+            long progress=achProgress(def.id);
+            String progressText=on?"已达成 · "+progress+" "+def.unit:"进度 "+Math.min(progress,def.threshold)+"/"+def.threshold+" "+def.unit;
+            TextView p=label(progressText,12,on?green:muted);entry.addView(p);
+            list.addView(entry);
+            if(i<defs.size()-1)divider(list);
+        }
+    }
+    private void calendar() {
+        LocalDate today=LocalDate.now();
+        if(calYear==0){calYear=today.getYear();calMonth=today.getMonthValue();}
+        LinearLayout nav=row();
+        TextView prev=label("‹",20,green);prev.setGravity(Gravity.CENTER);prev.setMinWidth(dp(48));prev.setMinHeight(dp(48));
+        prev.setOnClickListener(v->shiftMonth(-1));nav.addView(prev);
+        TextView month=label(calYear+"年"+calMonth+"月",17,ink);month.setTypeface(null,Typeface.BOLD);month.setGravity(Gravity.CENTER);
+        nav.addView(month,new LinearLayout.LayoutParams(0,-2,1));
+        TextView next=label("›",20,green);next.setGravity(Gravity.CENTER);next.setMinWidth(dp(48));next.setMinHeight(dp(48));
+        next.setOnClickListener(v->shiftMonth(1));nav.addView(next);
+        content.addView(nav);
+        LinearLayout weekdays=row();
+        for(String w:new String[]{"一","二","三","四","五","六","日"}) {
+            TextView t=label(w,11,muted);t.setGravity(Gravity.CENTER);weekdays.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        content.addView(weekdays);
+        YearMonth ym=YearMonth.of(calYear,calMonth);
+        int offset=ym.atDay(1).getDayOfWeek().getValue()-1;
+        int days=ym.lengthOfMonth();
+        int cells=((offset+days+6)/7)*7;
+        LinearLayout grid=card();
+        for(int start=0;start<cells;start+=7) {
+            LinearLayout week=row();
+            for(int i=0;i<7;i++) {
+                int dayNum=start+i-offset+1;
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(40),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));
+                if(dayNum<1 || dayNum>days) { week.addView(new View(this),lp);continue; }
+                LocalDate date=ym.atDay(dayNum);
+                int health=state.healthIndex(date);
+                TextView cell=new TextView(this);cell.setText(String.valueOf(dayNum));cell.setGravity(Gravity.CENTER);cell.setTextSize(12);
+                GradientDrawable cellBg=shape(healthColor(health),10);
+                if(date.equals(today))cellBg.setStroke(dp(2),green);
+                else if(date.equals(calSelected))cellBg.setStroke(dp(2),ink);
+                cell.setBackground(cellBg);
+                cell.setTextColor(health>=75?white:ink);
+                if(date.isAfter(today))cell.setAlpha(0.35f);
+                cell.setOnClickListener(v->{calSelected=date;show();});
+                week.addView(cell,lp);
+            }
+            grid.addView(week);
+        }
+        LinearLayout legend=row();
+        for(int level:new int[]{0,25,50,75,100}) {
+            View swatch=new View(this);swatch.setBackground(shape(healthColor(level),4));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(14),dp(14));lp.rightMargin=dp(4);legend.addView(swatch,lp);
+        }
+        legend.addView(label("少 → 多",11,muted));
+        content.addView(legend);
+        hint(content,"健康指数 = 打卡完成度 × 80 + 全勤 20 − 每次🦌 20（最低 0）");
+        if(calSelected!=null) {
+            LinearLayout detail=card();
+            TextView title=label(calSelected+" · 健康指数 "+state.healthIndex(calSelected),16,ink);title.setTypeface(null,Typeface.BOLD);detail.addView(title);
+            List<String> events=state.eventsOn(calSelected);
+            if(events.isEmpty())hint(detail,"当天没有记录");
+            for(String event:events) {
+                LinearLayout line=row();line.setPadding(0,dp(4),0,dp(4));
+                View dot=new View(this);dot.setBackground(shape(eventColor(eventKind(event)),4));
+                LinearLayout.LayoutParams dotLp=new LinearLayout.LayoutParams(dp(8),dp(8));dotLp.rightMargin=dp(8);
+                line.addView(dot,dotLp);
+                TextView t=label(event,13,ink);line.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+                detail.addView(line);
+            }
+        }
+    }
+    private void shiftMonth(int delta) {
+        YearMonth ym=YearMonth.of(calYear,calMonth).plusMonths(delta);
+        calYear=ym.getYear();calMonth=ym.getMonthValue();calSelected=null;show();
+    }
+    private int healthColor(int health) {
+        if(health>=100)return green;
+        if(health>=75)return Color.rgb(103,163,78);
+        if(health>=50)return Color.rgb(156,203,120);
+        if(health>=25)return Color.rgb(195,223,164);
+        if(health>0)return Color.rgb(220,234,200);
+        return Color.rgb(239,242,234);
+    }
+    private String eventKind(String text) {
+        if(text.startsWith("购买一次"))return "购买";
+        if(text.contains("放款"))return "借款";
+        if(text.startsWith("主动还款"))return "还款";
+        if(text.startsWith("存入定期")||text.startsWith("定期到期"))return "定期";
+        if(text.contains("逾期"))return "逾期";
+        if(text.contains("结算")||text.contains("结转"))return "换期";
+        return "打卡";
+    }
+    private int eventColor(String kind) {
+        switch(kind) {
+            case "购买":return rust;
+            case "借款":return Color.rgb(89,58,119);
+            case "还款":return green;
+            case "定期":return muted;
+            case "逾期":return rust;
+            case "换期":return Color.rgb(160,170,158);
+            default:return Color.rgb(103,163,78);
+        }
     }
     private void guide() {
         LinearLayout c=card();
         TextView title=text(c,"健康打卡赚🦌币，攒够了就买一次 🦌。",19,green);title.setTypeface(null,Typeface.BOLD);title.setPadding(0,dp(4),0,dp(10));
-        TextView body=text(c,"打卡赚🦌币\n运动、饮食、睡眠达标后打卡。\n\n攒币买一次 🦌\n用可用余额支付，价格可在「设置」中修改。\n\n自定义健康事件\n在「我的 → 设置」点“＋ 添加事件”，分别填写名称和奖励币数，保存后立即生效。\n\n借款与还款\n在「钱包」主动申请和还款。到期未还进入逾期，银行逾期期间暂停银行贷款。\n\n存定期赚利息\n封存期间无法动用，到期本息进入余额。",15,ink);
+        TextView body=text(c,"打卡赚🦌币\n完成今日启用的事件后打卡，奖励进入余额。\n\n攒币买一次 🦌\n用可用余额支付，价格可在「设置」中修改。\n\n模式与事件池\n「我的 → 设置」可切换贤者、正常、强🦌灰飞烟灭模式，也能保存自己的模式。事件池里可以增删事件，再用开关选择哪些出现在今日。\n\n成就与健康日历\n「我的」查看称号进度；「健康日历」按天回看健康指数与事件。\n\n借款与还款\n在「钱包」主动申请和还款。到期未还进入逾期，银行逾期期间暂停银行贷款。\n\n存定期赚利息\n封存期间无法动用，到期本息进入余额。",15,ink);
         body.setLineSpacing(dp(3),1f);
         action(c,"去打卡",()->navigate("今日"));
     }

@@ -2,6 +2,7 @@ package org.healthyforjerkoff;
 
 import java.time.LocalDate;
 import java.io.*;
+import java.util.ArrayList;
 
 public final class EngineTest {
     static int passed;
@@ -36,21 +37,21 @@ public final class EngineTest {
         locked.config.bank=false;reject(()->locked.borrow(false,1,day));locked.borrow(true,1,day);check(locked.cash==21);
 
         Engine custom=new Engine(day);
-        custom.addHabit("冥想 10 分钟",5);
+        custom.addEvent("冥想 10 分钟",5);
         check(custom.config.habits.get("冥想 10 分钟")==5);
-        reject(()->custom.addHabit("冥想 10 分钟",6));
-        reject(()->custom.addHabit("   ",6));
+        reject(()->custom.addEvent("冥想 10 分钟",6));
+        reject(()->custom.addEvent("   ",6));
         custom.check("冥想 10 分钟",day);
-        custom.updateHabit("冥想 10 分钟","冥想 15 分钟",8,day);
+        custom.updateEvent("冥想 10 分钟","冥想 15 分钟",8,day);
         check(!custom.config.habits.containsKey("冥想 10 分钟") && custom.config.habits.get("冥想 15 分钟")==8);
         check(custom.checked("冥想 15 分钟",day));
         reject(()->custom.check("冥想 15 分钟",day));
-        custom.removeHabit("冥想 15 分钟");
+        custom.removeEvent("冥想 15 分钟");
         check(!custom.config.habits.containsKey("冥想 15 分钟"));
 
         Engine last=new Engine(day);
-        last.removeHabit("运动 30 分钟");last.removeHabit("完成饮食目标");
-        reject(()->last.removeHabit("睡够 7 小时"));
+        last.removeEvent("运动 30 分钟");last.removeEvent("完成饮食目标");
+        reject(()->last.removeEvent("睡够 7 小时"));
 
         Engine legacy=new Engine(day);
         legacy.checks.add("7|"+day+"|运动 30 分钟");
@@ -118,6 +119,99 @@ public final class EngineTest {
         check(oldSave.checked("晨跑 20 分钟",LocalDate.of(2026,11,10)));
         check(oldSave.loans.size()==1 && oldSave.deposits.size()==1);
         check(oldSave.earned==12 && oldSave.purchases==1 && oldSave.spent==80 && oldSave.borrowed==100 && oldSave.interestPaid==50 && oldSave.statsVersion==1);
+        check(saved.habitPool.containsKey("冥想 10 分钟") && saved.modes.size()==4);
+        check(saved.modes.stream().anyMatch(m->m.name.equals("原设置")&&m.price==45&&m.bankRate==15&&!m.builtin));
+        check(oldSave.habitPool.containsKey("晨跑 20 分钟") && oldSave.modes.size()==4);
+        check(oldSave.modes.stream().anyMatch(m->m.name.equals("原设置")&&m.price==80&&!m.builtin));
+        check(saved.created.equals(LocalDate.of(2026,11,24)) && saved.purchaseDays.contains(LocalDate.of(2026,11,24)));
+        check(saved.daysSinceLastPurchase(LocalDate.of(2026,11,25))==1);
+        check(oldSave.created.equals(LocalDate.of(2026,11,10)) && oldSave.purchaseDays.contains(LocalDate.of(2026,11,10)));
+
+        Engine pool=new Engine(day);
+        pool.addEvent("喝水 8 杯",5);
+        check(pool.habitPool.get("喝水 8 杯")==5 && pool.config.habits.containsKey("喝水 8 杯"));
+        pool.setEventActive("喝水 8 杯",false);
+        check(pool.habitPool.containsKey("喝水 8 杯") && !pool.config.habits.containsKey("喝水 8 杯"));
+        pool.setEventActive("喝水 8 杯",true);
+        check(pool.config.habits.containsKey("喝水 8 杯"));
+        pool.updateEvent("喝水 8 杯","喝水 10 杯",6,day);
+        check(pool.habitPool.get("喝水 10 杯")==6 && pool.config.habits.get("喝水 10 杯")==6);
+        pool.check("喝水 10 杯",day);
+        pool.updateEvent("喝水 10 杯","喝水 12 杯",7,day);
+        check(pool.checked("喝水 12 杯",day) && !pool.checked("喝水 10 杯",day));
+        pool.removeEvent("喝水 12 杯");
+        check(!pool.habitPool.containsKey("喝水 12 杯") && !pool.config.habits.containsKey("喝水 12 杯"));
+        reject(()->pool.addEvent("运动 30 分钟",1));
+        Engine lastEvent=new Engine(day);
+        lastEvent.removeEvent("运动 30 分钟");lastEvent.removeEvent("完成饮食目标");
+        reject(()->lastEvent.removeEvent("睡够 7 小时"));
+        Engine oneActive=new Engine(day);
+        oneActive.setEventActive("运动 30 分钟",false);oneActive.setEventActive("完成饮食目标",false);
+        reject(()->oneActive.setEventActive("睡够 7 小时",false));
+
+        Engine modes=new Engine(day);
+        check(modes.modes.size()==3 && modes.modes.get(0).name.equals("贤者模式"));
+        modes.applyMode("贤者模式");check(modes.config.price==150);
+        modes.applyMode("强🦌灰飞烟灭模式");check(modes.config.price==30);
+        modes.updateConfig(88,false,12,5);
+        modes.saveMode("我的模式");
+        check(modes.modes.stream().anyMatch(m->m.name.equals("我的模式")&&!m.builtin));
+        reject(()->modes.saveMode("贤者模式"));
+        reject(()->modes.removeMode("正常模式"));
+        modes.applyMode("我的模式");
+        check(modes.config.price==88 && !modes.config.bank && modes.config.bankRate==12 && modes.config.bankDays==5);
+        check(modes.currentModeName().equals("我的模式"));
+        modes.removeMode("我的模式");
+        check(modes.modes.stream().noneMatch(m->m.name.equals("我的模式")));
+
+        Engine never=new Engine(day);
+        check(never.daysSinceLastPurchase(day)==-1 && never.daysSinceCreated(day)==0);
+        check(never.currentAchievements(day).isEmpty());
+        Engine abstain7=new Engine(day.minusDays(7));
+        check(abstain7.daysSinceCreated(day)==7 && abstain7.currentAchievements(day).contains("xianzhe"));
+        Engine abstain30=new Engine(day.minusDays(30));
+        check(abstain30.currentAchievements(day).contains("daxianzhe") && !abstain30.currentAchievements(day).contains("xianzhe"));
+        Engine abstain90=new Engine(day.minusDays(90));
+        check(abstain90.currentAchievements(day).contains("shengxian") && !abstain90.currentAchievements(day).contains("daxianzhe"));
+        Engine reset=new Engine(day.minusDays(10));reset.cash=100;reset.buy(day);
+        check(reset.daysSinceLastPurchase(day)==0 && !reset.currentAchievements(day).contains("xianzhe"));
+
+        Engine kidney=new Engine(day.minusDays(10));kidney.cash=10000;
+        for(int i=0;i<3;i++)kidney.buy(day.minusDays(2).plusDays(i));
+        check(kidney.purchaseDayStreak(day)==3 && kidney.currentAchievements(day).contains("tongshen") && !kidney.currentAchievements(day).contains("tieshen"));
+        for(int i=3;i<7;i++)kidney.buy(day.minusDays(2).plusDays(i));
+        check(kidney.purchaseDayStreak(day.plusDays(4))==7 && kidney.currentAchievements(day.plusDays(4)).contains("tieshen") && !kidney.currentAchievements(day.plusDays(4)).contains("tongshen"));
+        check(kidney.purchaseDayStreak(day.plusDays(6))==0);
+
+        Engine diligent=new Engine(day);
+        for(int i=0;i<7;i++) {
+            LocalDate checkDay=day.plusDays(i);
+            for(String h:new ArrayList<>(diligent.config.habits.keySet()))diligent.check(h,checkDay);
+            diligent.advance(checkDay.plusDays(1));
+        }
+        check(diligent.allCompleteStreak(day.plusDays(7))==7);
+        check(diligent.currentAchievements(day.plusDays(7)).contains("zilv") && !diligent.currentAchievements(day.plusDays(7)).contains("jiankang"));
+        for(int i=7;i<30;i++) {
+            LocalDate checkDay=day.plusDays(i);
+            for(String h:new ArrayList<>(diligent.config.habits.keySet()))diligent.check(h,checkDay);
+            diligent.advance(checkDay.plusDays(1));
+        }
+        check(diligent.currentAchievements(day.plusDays(30)).contains("jiankang") && !diligent.currentAchievements(day.plusDays(30)).contains("zilv"));
+
+        Engine dao=new Engine(day);dao.cash=100000;
+        for(int i=0;i<78;i++)dao.buy(day);
+        check(dao.purchases==78 && dao.currentAchievements(day).contains("daoge") && dao.titles.contains("导哥"));
+
+        Engine heat=new Engine(day);
+        check(heat.healthIndex(day)==0);
+        heat.check("运动 30 分钟",day);check(heat.healthIndex(day)==27);
+        heat.check("完成饮食目标",day);check(heat.healthIndex(day)==53);
+        heat.check("睡够 7 小时",day);check(heat.healthIndex(day)==100);
+        heat.cash=300;
+        heat.buy(day);check(heat.healthIndex(day)==80 && heat.purchasesOn(day)==1);
+        heat.buy(day);check(heat.healthIndex(day)==60 && heat.purchasesOn(day)==2);
+        heat.buy(day);check(heat.healthIndex(day)==60);
+        check(heat.eventsOn(day).size()==6 && heat.eventsOn(day).contains("购买一次 🦌 −60"));
 
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();new ObjectOutputStream(bytes).writeObject(e);
         Engine restored=(Engine)new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())).readObject();

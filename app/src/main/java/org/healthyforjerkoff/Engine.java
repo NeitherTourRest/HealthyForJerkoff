@@ -2,6 +2,7 @@ package org.healthyforjerkoff;
 
 import java.io.*;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /** All amounts are integer coins. Operations validate before mutating state. */
@@ -40,8 +41,19 @@ public final class Engine implements Serializable {
         public LocalDate due;
         public boolean paid;
     }
+    public static final class Mode implements Serializable {
+        private static final long serialVersionUID = 1L;
+        public String name;
+        public int price, bankRate, bankDays;
+        public boolean bank, builtin;
+        public Mode() {}
+        public Mode(String name,int price,boolean bank,int bankRate,int bankDays,boolean builtin) {
+            this.name=name;this.price=price;this.bank=bank;this.bankRate=bankRate;this.bankDays=bankDays;this.builtin=builtin;
+        }
+        public Mode copy() { return new Mode(name,price,bank,bankRate,bankDays,builtin); }
+    }
     public Config config=new Config();
-    public LocalDate lastSeen;
+    public LocalDate lastSeen, created;
     public long cash=0, round=0, historical=0, threshold=60;
     public long purchases=0, earned=0, spent=0, borrowed=0, interestPaid=0;
     public int bankLate=0, statsVersion=0;
@@ -50,7 +62,17 @@ public final class Engine implements Serializable {
     public Set<String> checks=new HashSet<>(), titles=new LinkedHashSet<>();
     public List<String> ledger=new ArrayList<>();
     public List<Double> dailyCompletion=new ArrayList<>();
-    public Engine(LocalDate today) { lastSeen=today; }
+    public LinkedHashMap<String,Integer> habitPool=new LinkedHashMap<>();
+    public List<Mode> modes=new ArrayList<>();
+    public Set<LocalDate> purchaseDays=new TreeSet<>(), fullDays=new TreeSet<>();
+    public Engine(LocalDate today) { lastSeen=today;created=today;modes=defaultModes();habitPool.putAll(config.habits); }
+    private static List<Mode> defaultModes() {
+        List<Mode> list=new ArrayList<>();
+        list.add(new Mode("贤者模式",150,true,20,7,true));
+        list.add(new Mode("正常模式",60,true,20,7,true));
+        list.add(new Mode("强🦌灰飞烟灭模式",30,true,20,7,true));
+        return list;
+    }
     private void readObject(ObjectInputStream in) throws IOException,ClassNotFoundException {
         in.defaultReadObject();
         if(config==null)config=new Config();
@@ -60,7 +82,62 @@ public final class Engine implements Serializable {
         if(titles==null)titles=new LinkedHashSet<>();
         if(ledger==null)ledger=new ArrayList<>();
         if(dailyCompletion==null)dailyCompletion=new ArrayList<>();
+        if(created==null)created=earliestKnownDate();
+        boolean poolMissing=habitPool==null || habitPool.isEmpty();
+        if(habitPool==null)habitPool=new LinkedHashMap<>();
+        if(poolMissing)habitPool.putAll(config.habits);
+        if(modes==null || modes.isEmpty()) {
+            modes=defaultModes();
+            boolean matchesBuiltin=false;
+            for(Mode m:modes) if(m.price==config.price && m.bank==config.bank && m.bankRate==config.bankRate && m.bankDays==config.bankDays) { matchesBuiltin=true;break; }
+            if(!matchesBuiltin)modes.add(new Mode("原设置",config.price,config.bank,config.bankRate,config.bankDays,false));
+        }
+        boolean purchaseMissing=purchaseDays==null;
+        if(purchaseDays==null)purchaseDays=new TreeSet<>();
+        if(purchaseMissing)backfillPurchaseDays();
+        boolean fullMissing=fullDays==null;
+        if(fullDays==null)fullDays=new TreeSet<>();
+        if(fullMissing)backfillFullDays();
         if(statsVersion==0) { recomputeStats(); statsVersion=1; }
+        if(purchases>=78)titles.add("导哥");
+    }
+    private LocalDate earliestKnownDate() {
+        LocalDate min=null;
+        for(String entry:ledger) {
+            if(entry.length()<10)continue;
+            try { LocalDate d=LocalDate.parse(entry.substring(0,10)); if(min==null||d.isBefore(min))min=d; }
+            catch(RuntimeException ignored) {}
+        }
+        for(String key:checks) {
+            String[] parts=key.split("\\|");
+            if(parts.length<2)continue;
+            try { LocalDate d=LocalDate.parse(parts[parts.length-2]); if(min==null||d.isBefore(min))min=d; }
+            catch(RuntimeException ignored) {}
+        }
+        if(min==null)min=lastSeen;
+        if(min==null)min=LocalDate.now();
+        return min;
+    }
+    private void backfillPurchaseDays() {
+        for(String entry:ledger) {
+            if(!entry.contains("购买一次") || entry.length()<10)continue;
+            try { purchaseDays.add(LocalDate.parse(entry.substring(0,10))); }
+            catch(RuntimeException ignored) {}
+        }
+    }
+    private void backfillFullDays() {
+        Map<LocalDate,Set<String>> byDay=new HashMap<>();
+        for(String key:checks) {
+            int last=key.lastIndexOf('|');
+            if(last<1)continue;
+            String habit=key.substring(last+1);
+            int prev=key.lastIndexOf('|',last-1);
+            String dateText=prev>=0?key.substring(prev+1,last):key.substring(0,last);
+            try { byDay.computeIfAbsent(LocalDate.parse(dateText),d->new HashSet<>()).add(habit); }
+            catch(RuntimeException ignored) {}
+        }
+        for(Map.Entry<LocalDate,Set<String>> entry:byDay.entrySet())
+            if(entry.getValue().containsAll(config.habits.keySet()))fullDays.add(entry.getKey());
     }
     static void require(boolean valid,String message) { if(!valid) throw new IllegalArgumentException(message); }
     void log(LocalDate day,String text) { ledger.add(day+"  "+text); }
@@ -78,6 +155,8 @@ public final class Engine implements Serializable {
             long count=checks.stream().filter(k->checkOnDay(k,completedDay)).count();
             dailyCompletion.add(Math.min(1.0,(double)count/config.habits.size()));
             if(dailyCompletion.size()>28)dailyCompletion.remove(0);
+            long activeDone=config.habits.keySet().stream().filter(h->checked(h,completedDay)).count();
+            if(activeDone>=config.habits.size())fullDays.add(completedDay);
         }
         LocalDate cursor=lastSeen;
         while(!cursor.isAfter(day)) {
@@ -145,7 +224,7 @@ public final class Engine implements Serializable {
             } catch(RuntimeException ignored) { /* skip malformed legacy lines */ }
         }
     }
-    public void buy(LocalDate day) { advance(day); require(cash>=config.price,"金额不足"); cash-=config.price; purchases++; spent=Math.addExact(spent,config.price); log(day,"购买一次 🦌 −"+config.price); }
+    public void buy(LocalDate day) { advance(day); require(cash>=config.price,"金额不足"); cash-=config.price; purchases++; spent=Math.addExact(spent,config.price); purchaseDays.add(day); if(purchases>=78)titles.add("导哥"); log(day,"购买一次 🦌 −"+config.price); }
     public void borrow(boolean shark,long amount,LocalDate day) {
         advance(day); require(amount>0 && amount<=Long.MAX_VALUE/1001,"借款金额无效");
         long interest=(amount*(shark?100:config.bankRate)+99)/100;
@@ -171,12 +250,55 @@ public final class Engine implements Serializable {
         Config next=config.copy();next.price=price;next.bank=bank;next.bankRate=bankRate;next.bankDays=bankDays;
         next.validate();config=next;
     }
-    public void addHabit(String name,int reward) {
-        String clean=name.trim();Config next=config.copy();
-        require(!next.habits.containsKey(clean),"健康事件名称重复");
-        next.habits.put(clean,reward);next.validate();config=next;
+    public String currentModeName() {
+        for(Mode m:modes) if(m.price==config.price && m.bank==config.bank && m.bankRate==config.bankRate && m.bankDays==config.bankDays) return m.name;
+        return "自定义";
     }
-    public void updateHabit(String oldName,String newName,int reward,LocalDate day) {
+    public void applyMode(String name) {
+        Mode m=modes.stream().filter(x->x.name.equals(name)).findFirst().orElseThrow(()->new IllegalArgumentException("模式不存在"));
+        updateConfig(m.price,m.bank,m.bankRate,m.bankDays);
+    }
+    public void saveMode(String name) {
+        String clean=name.trim();
+        require(!clean.isEmpty() && clean.length()<=40,"模式名称无效");
+        require(modes.stream().noneMatch(m->m.name.equals(clean)),"模式名称重复");
+        require(modes.size()<20,"模式数量已达上限");
+        modes.add(new Mode(clean,config.price,config.bank,config.bankRate,config.bankDays,false));
+    }
+    public void removeMode(String name) {
+        Mode m=modes.stream().filter(x->x.name.equals(name)).findFirst().orElseThrow(()->new IllegalArgumentException("模式不存在"));
+        require(!m.builtin,"内置模式不可删除");
+        modes.remove(m);
+    }
+    public void addEvent(String name,int reward) {
+        String clean=name.trim();
+        require(!habitPool.containsKey(clean),"事件池已有同名事件");
+        require(habitPool.size()<60,"事件池已满");
+        Config next=config.copy();
+        next.habits.put(clean,reward);next.validate();
+        habitPool.put(clean,reward);config=next;
+    }
+    public void setEventActive(String name,boolean active) {
+        require(habitPool.containsKey(name),"事件池不存在该事件");
+        Config next=config.copy();
+        if(active)next.habits.put(name,habitPool.get(name));
+        else {
+            require(next.habits.containsKey(name),"该事件未启用");
+            require(next.habits.size()>1,"至少保留一个启用的事件");
+            next.habits.remove(name);
+        }
+        next.validate();config=next;
+    }
+    public void updateEvent(String oldName,String newName,int reward,LocalDate day) {
+        String clean=newName.trim();
+        require(habitPool.containsKey(oldName),"事件池不存在该事件");
+        require(oldName.equals(clean) || !habitPool.containsKey(clean),"事件池已有同名事件");
+        if(config.habits.containsKey(oldName))renameActiveHabit(oldName,clean,reward,day);
+        LinkedHashMap<String,Integer> nextPool=new LinkedHashMap<>();
+        habitPool.forEach((name,value)->nextPool.put(name.equals(oldName)?clean:name,name.equals(oldName)?reward:value));
+        habitPool=nextPool;
+    }
+    private void renameActiveHabit(String oldName,String newName,int reward,LocalDate day) {
         advance(day);String clean=newName.trim();
         require(config.habits.containsKey(oldName),"健康事件不存在");
         require(oldName.equals(clean) || !config.habits.containsKey(clean),"健康事件名称重复");
@@ -190,9 +312,67 @@ public final class Engine implements Serializable {
         }
         config=next;
     }
-    public void removeHabit(String name) {
-        require(config.habits.containsKey(name),"健康事件不存在");
-        require(config.habits.size()>1,"至少保留一个健康事件");
-        Config next=config.copy();next.habits.remove(name);next.validate();config=next;
+    public void removeEvent(String name) {
+        require(habitPool.containsKey(name),"事件池不存在该事件");
+        if(config.habits.containsKey(name))require(config.habits.size()>1,"至少保留一个启用的事件");
+        Config next=config.copy();next.habits.remove(name);next.validate();
+        habitPool.remove(name);config=next;
+    }
+    public LocalDate lastPurchaseDay() { return purchaseDays.isEmpty()?null:Collections.max(purchaseDays); }
+    public long daysSinceLastPurchase(LocalDate day) {
+        LocalDate last=lastPurchaseDay();
+        return last==null?-1:ChronoUnit.DAYS.between(last,day);
+    }
+    public long daysSinceCreated(LocalDate day) { return created==null?0:ChronoUnit.DAYS.between(created,day); }
+    public long purchaseDayStreak(LocalDate day) {
+        LocalDate last=lastPurchaseDay();
+        if(last==null)return 0;
+        if(ChronoUnit.DAYS.between(last,day)>1)return 0;
+        long streak=0;LocalDate cursor=last;
+        while(purchaseDays.contains(cursor)){streak++;cursor=cursor.minusDays(1);}
+        return streak;
+    }
+    public boolean allComplete(LocalDate day) {
+        if(config.habits.isEmpty())return false;
+        for(String habit:config.habits.keySet()) if(!checked(habit,day))return false;
+        return true;
+    }
+    public long allCompleteStreak(LocalDate day) {
+        long streak=0;LocalDate cursor=day.minusDays(1);
+        if(allComplete(day)){streak++;cursor=day.minusDays(1);}
+        while(fullDays.contains(cursor)){streak++;cursor=cursor.minusDays(1);}
+        return streak;
+    }
+    public List<String> currentAchievements(LocalDate day) {
+        List<String> result=new ArrayList<>();
+        if(purchases>=78)result.add("daoge");
+        long full=allCompleteStreak(day);
+        if(full>=30)result.add("jiankang"); else if(full>=7)result.add("zilv");
+        long abstain=daysSinceLastPurchase(day);
+        if(abstain<0)abstain=daysSinceCreated(day);
+        if(abstain>=90)result.add("shengxian"); else if(abstain>=30)result.add("daxianzhe"); else if(abstain>=7)result.add("xianzhe");
+        long buying=purchaseDayStreak(day);
+        if(buying>=30)result.add("zuanshishen"); else if(buying>=7)result.add("tieshen"); else if(buying>=3)result.add("tongshen");
+        return result;
+    }
+    public int healthIndex(LocalDate day) {
+        int total=config.habits.size();
+        if(total==0)return 0;
+        int done=0;
+        for(String habit:config.habits.keySet()) if(checked(habit,day))done++;
+        int score=(int)Math.round(80.0*done/total);
+        if(done==total)score+=20;
+        score-=Math.min(40,20*purchasesOn(day));
+        return Math.max(0,Math.min(100,score));
+    }
+    public int purchasesOn(LocalDate day) {
+        int count=0;String prefix=day+"  ";
+        for(String entry:ledger) if(entry.startsWith(prefix) && entry.substring(prefix.length()).startsWith("购买一次"))count++;
+        return count;
+    }
+    public List<String> eventsOn(LocalDate day) {
+        List<String> events=new ArrayList<>();String prefix=day+"  ";
+        for(String entry:ledger) if(entry.startsWith(prefix))events.add(entry.substring(prefix.length()));
+        return events;
     }
 }
