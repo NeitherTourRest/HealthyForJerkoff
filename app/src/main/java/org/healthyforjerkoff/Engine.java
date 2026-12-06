@@ -23,8 +23,7 @@ public final class Engine implements Serializable {
             require(price>0 && price<=100000, "价格超出范围");
             require(bankRate>=0 && bankRate<=1000 && bankDays>0 && bankDays<=365,"银行参数超出范围");
             require(!habits.isEmpty() && habits.size()<=30,"请设置 1–30 个健康事件");
-            for (Map.Entry<String,Integer> h:habits.entrySet())
-                require(!h.getKey().trim().isEmpty() && h.getKey().length()<=80 && !h.getKey().contains("|") && h.getValue()>0 && h.getValue()<=100000,"健康事件或奖励无效");
+            for (Map.Entry<String,Integer> h:habits.entrySet()) validatePoolEvent(h.getKey(),h.getValue());
         }
     }
     public static final class Loan implements Serializable {
@@ -140,6 +139,10 @@ public final class Engine implements Serializable {
             if(entry.getValue().containsAll(config.habits.keySet()))fullDays.add(entry.getKey());
     }
     static void require(boolean valid,String message) { if(!valid) throw new IllegalArgumentException(message); }
+    private static void validatePoolEvent(String name,int reward) {
+        require(!name.trim().isEmpty() && name.length()<=80 && !name.contains("|"),"健康事件名称无效");
+        require(reward>0 && reward<=100000,"健康事件奖励无效");
+    }
     void log(LocalDate day,String text) { ledger.add(day+"  "+text); }
     public boolean overdue(Loan l,LocalDate day) { return l.remaining()>0 && !day.isBefore(l.due); }
     public boolean bankBlocked(LocalDate day) { return loans.stream().anyMatch(l->!l.shark && overdue(l,day)); }
@@ -274,6 +277,7 @@ public final class Engine implements Serializable {
         String clean=name.trim();
         require(!habitPool.containsKey(clean),"事件池已有同名事件");
         require(habitPool.size()<60,"事件池已满");
+        validatePoolEvent(clean,reward);
         Config next=config.copy();
         next.habits.put(clean,reward);next.validate();
         habitPool.put(clean,reward);config=next;
@@ -293,6 +297,7 @@ public final class Engine implements Serializable {
         String clean=newName.trim();
         require(habitPool.containsKey(oldName),"事件池不存在该事件");
         require(oldName.equals(clean) || !habitPool.containsKey(clean),"事件池已有同名事件");
+        validatePoolEvent(clean,reward);
         if(config.habits.containsKey(oldName))renameActiveHabit(oldName,clean,reward,day);
         LinkedHashMap<String,Integer> nextPool=new LinkedHashMap<>();
         habitPool.forEach((name,value)->nextPool.put(name.equals(oldName)?clean:name,name.equals(oldName)?reward:value));

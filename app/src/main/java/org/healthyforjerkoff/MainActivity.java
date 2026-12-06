@@ -26,6 +26,10 @@ public final class MainActivity extends Activity {
     private String page="今日";
     private int calYear,calMonth;
     private LocalDate calSelected;
+    private ScrollView mainScroll;
+    private int savedScrollY;
+    private boolean scrollToCalendarDetail;
+    private View calendarDetailView;
     private final int paper=Color.rgb(245,246,239), white=Color.WHITE, ink=Color.rgb(32,42,36),
             muted=Color.rgb(88,102,92), green=Color.rgb(35,62,50), lime=Color.rgb(218,243,141),
             sage=Color.rgb(231,239,223), lineC=Color.rgb(227,231,219), rust=Color.rgb(154,57,47),
@@ -113,16 +117,22 @@ public final class MainActivity extends Activity {
         t.setOnClickListener(v->r.run());return t;
     }
     private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
-    private void navigate(String p) { page=p;show(); }
+    private void navigate(String p) {
+        if(!p.equals(page)){mainScroll=null;savedScrollY=0;}
+        scrollToCalendarDetail=false;
+        page=p;show();
+    }
     private String tabOf(String p) {
         if(p.equals("钱包") || p.equals("账单") || p.equals("银行贷款") || p.equals("高利贷")) return "钱包";
         if(p.equals("今日")) return "今日";
         return "我的";
     }
     private void show() {
+        if(mainScroll!=null)savedScrollY=mainScroll.getScrollY();
+        calendarDetailView=null;
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(paper);
         root.setPadding(0,dp(22),0,0);setContentView(root);
-        ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        ScrollView scroll=new ScrollView(this);mainScroll=scroll;root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(20),0,dp(20),dp(26));scroll.addView(content);
         text(content,"stay healthy for 🦌",12,green);
         String parent=tabOf(page);
@@ -150,6 +160,12 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(4),0,dp(4),0);
             nav.addView(t,lp);t.setOnClickListener(v->navigate(tab));
         }
+        scroll.post(()->{
+            if(scrollToCalendarDetail && calendarDetailView!=null) {
+                scrollToCalendarDetail=false;
+                scroll.smoothScrollTo(0,Math.max(0,calendarDetailView.getTop()-dp(10)));
+            } else { scrollToCalendarDetail=false; scroll.scrollTo(0,savedScrollY); }
+        });
     }
     private interface Operation { void run(Engine next) throws Exception; }
     private boolean transact(Operation op) {
@@ -623,7 +639,7 @@ public final class MainActivity extends Activity {
                 cell.setBackground(cellBg);
                 cell.setTextColor(health>=75?white:ink);
                 if(date.isAfter(today))cell.setAlpha(0.35f);
-                cell.setOnClickListener(v->{calSelected=date;show();});
+                cell.setOnClickListener(v->{calSelected=date;scrollToCalendarDetail=true;show();});
                 week.addView(cell,lp);
             }
             grid.addView(week);
@@ -649,11 +665,13 @@ public final class MainActivity extends Activity {
                 TextView t=label(event,13,ink);line.addView(t,new LinearLayout.LayoutParams(0,-2,1));
                 detail.addView(line);
             }
+            calendarDetailView=detail;
         }
     }
     private void shiftMonth(int delta) {
         YearMonth ym=YearMonth.of(calYear,calMonth).plusMonths(delta);
-        calYear=ym.getYear();calMonth=ym.getMonthValue();calSelected=null;show();
+        calYear=ym.getYear();calMonth=ym.getMonthValue();calSelected=null;
+        mainScroll=null;savedScrollY=0;scrollToCalendarDetail=false;show();
     }
     private int healthColor(int health) {
         if(health>=100)return green;

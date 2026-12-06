@@ -142,6 +142,16 @@ public final class EngineTest {
         pool.removeEvent("喝水 12 杯");
         check(!pool.habitPool.containsKey("喝水 12 杯") && !pool.config.habits.containsKey("喝水 12 杯"));
         reject(()->pool.addEvent("运动 30 分钟",1));
+        Engine inactive=new Engine(day);
+        inactive.addEvent("拉伸",3);
+        inactive.setEventActive("拉伸",false);
+        reject(()->inactive.updateEvent("拉伸","拉伸",0,day));
+        reject(()->inactive.updateEvent("拉伸","拉伸",100001,day));
+        reject(()->inactive.updateEvent("拉伸","坏|名字",3,day));
+        inactive.updateEvent("拉伸","拉伸 5 分钟",4,day);
+        check(inactive.habitPool.get("拉伸 5 分钟")==4 && !inactive.config.habits.containsKey("拉伸 5 分钟"));
+        inactive.setEventActive("拉伸 5 分钟",true);
+        check(inactive.config.habits.containsKey("拉伸 5 分钟"));
         Engine lastEvent=new Engine(day);
         lastEvent.removeEvent("运动 30 分钟");lastEvent.removeEvent("完成饮食目标");
         reject(()->lastEvent.removeEvent("睡够 7 小时"));
@@ -163,6 +173,11 @@ public final class EngineTest {
         check(modes.currentModeName().equals("我的模式"));
         modes.removeMode("我的模式");
         check(modes.modes.stream().noneMatch(m->m.name.equals("我的模式")));
+        Engine modeEvents=new Engine(day);
+        modeEvents.addEvent("泡脚",4);
+        int activeBefore=modeEvents.config.habits.size(), poolBefore=modeEvents.habitPool.size();
+        modeEvents.applyMode("贤者模式");
+        check(modeEvents.config.habits.size()==activeBefore && modeEvents.habitPool.size()==poolBefore && modeEvents.config.habits.containsKey("泡脚"));
 
         Engine never=new Engine(day);
         check(never.daysSinceLastPurchase(day)==-1 && never.daysSinceCreated(day)==0);
@@ -182,6 +197,8 @@ public final class EngineTest {
         for(int i=3;i<7;i++)kidney.buy(day.minusDays(2).plusDays(i));
         check(kidney.purchaseDayStreak(day.plusDays(4))==7 && kidney.currentAchievements(day.plusDays(4)).contains("tieshen") && !kidney.currentAchievements(day.plusDays(4)).contains("tongshen"));
         check(kidney.purchaseDayStreak(day.plusDays(6))==0);
+        for(int i=7;i<30;i++)kidney.buy(day.minusDays(2).plusDays(i));
+        check(kidney.purchaseDayStreak(day.plusDays(27))==30 && kidney.currentAchievements(day.plusDays(27)).contains("zuanshishen") && !kidney.currentAchievements(day.plusDays(27)).contains("tieshen"));
 
         Engine diligent=new Engine(day);
         for(int i=0;i<7;i++) {
@@ -197,6 +214,15 @@ public final class EngineTest {
             diligent.advance(checkDay.plusDays(1));
         }
         check(diligent.currentAchievements(day.plusDays(30)).contains("jiankang") && !diligent.currentAchievements(day.plusDays(30)).contains("zilv"));
+
+        Engine legacyFull=new Engine(day);
+        legacyFull.removeEvent("睡够 7 小时");
+        legacyFull.check("运动 30 分钟",day);
+        legacyFull.check("完成饮食目标",day);
+        legacyFull.fullDays=null;
+        ByteArrayOutputStream fbBytes=new ByteArrayOutputStream();new ObjectOutputStream(fbBytes).writeObject(legacyFull);
+        Engine restoredFull=(Engine)new ObjectInputStream(new ByteArrayInputStream(fbBytes.toByteArray())).readObject();
+        check(restoredFull.fullDays.contains(day) && restoredFull.allCompleteStreak(day.plusDays(1))==1);
 
         Engine dao=new Engine(day);dao.cash=100000;
         for(int i=0;i<78;i++)dao.buy(day);

@@ -1,10 +1,10 @@
-# 模式、事件池、时间线与成就 Implementation Plan
+# 模式、事件池、健康日历与成就 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 实现模式与事件池、事件时间线、距上次 🦌 统计和九项成就系统，产出 0.5.0 release。
+**Goal:** 实现模式与事件池、健康日历热力图、距上次 🦌 统计和九项成就系统，产出 0.5.0 release。
 
-**Architecture:** `Engine` 增加 Mode 列表、habitPool、created/purchaseDays/fullDays 与成就派生方法，旧存档在 `readObject` 回填；`MainActivity` 重构设置页并新增时间线、成就页。
+**Architecture:** `Engine` 增加 Mode 列表、habitPool、created/purchaseDays/fullDays 与成就派生方法，旧存档在 `readObject` 回填；`MainActivity` 重构设置页并新增健康日历、成就页。
 
 **Tech Stack:** Java 17、Android 原生 View、Java Serialization、Gradle/Android SDK 35。
 
@@ -23,7 +23,7 @@
 - 模式切换不改变事件；自定义模式删除保护；内置模式不可删。
 - 事件池停用/删除至少保留一个启用事件；重命名迁移当天打卡状态。
 - 成就阶梯继承、暂时失效、连续段在「今天未完成/未购买」时的判定。
-- 时间线分类与倒序、空状态；距上次 🦌 的从未分支。
+- 健康日历的月份偏移、健康指数计算与点击日期的事件明细；距上次 🦌 的从未分支。
 - 所有交互控件触控目标 ≥48dp。
 
 ---
@@ -51,8 +51,8 @@
 **Files:** `MainActivity.java`
 
 - [ ] 设置页：模式、事件池、经济设置。
-- [ ] 我的页：8 项统计、成就区、时间线入口。
-- [ ] 成就页与时间线页。
+- [ ] 我的页：8 项统计、成就区、健康日历入口。
+- [ ] 成就页与健康日历页。
 - [ ] 构建/lint 通过。
 
 ### Task 4: 文档、版本与发布
