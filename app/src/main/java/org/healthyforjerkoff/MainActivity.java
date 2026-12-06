@@ -8,10 +8,13 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.animation.ObjectAnimator;
 import android.text.InputType;
 import android.view.*;
+import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.*;
 import java.io.*;
@@ -59,6 +62,19 @@ public final class MainActivity extends Activity {
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{green,spine});
         d.setCornerRadius(dp(22));return d;
     }
+    private Drawable ripple(int fill,int radius,int rippleColor) {
+        GradientDrawable content=shape(fill,radius);
+        GradientDrawable mask=shape(Color.WHITE,radius);
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor),content,mask);
+    }
+    private Drawable rippleOutlined(int fill,int radius,int stroke,int rippleColor) {
+        GradientDrawable content=shape(fill,radius,stroke);
+        GradientDrawable mask=shape(Color.WHITE,radius);
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor),content,mask);
+    }
+    private Drawable rippleOnly(int radius) {
+        return new RippleDrawable(ColorStateList.valueOf(Color.argb(38,35,62,50)),null,radius>0?shape(Color.WHITE,radius):null);
+    }
     private TextView label(String value,int size,int color) {
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);
         t.setPadding(0,dp(4),0,dp(4));t.setIncludeFontPadding(false);return t;
@@ -96,24 +112,28 @@ public final class MainActivity extends Activity {
         t.setPadding(dp(9),dp(4),dp(9),dp(4));t.setBackground(shape(fill,10));t.setIncludeFontPadding(false);return t;
     }
     private void section(String title) {
-        TextView t=text(content,title,18,ink);t.setTypeface(null,Typeface.BOLD);
-        t.setPadding(0,dp(14),0,dp(8));
+        LinearLayout head=row();head.setPadding(0,dp(16),0,dp(8));
+        View bar=new View(this);bar.setBackground(shape(lime,2));
+        head.addView(bar,new LinearLayout.LayoutParams(dp(4),dp(16)));
+        TextView t=label(title,18,ink);t.setTypeface(null,Typeface.BOLD);t.setPadding(dp(9),0,0,0);
+        head.addView(t);
+        content.addView(head);
     }
     private TextView action(LinearLayout p,String title,Runnable r) {
         TextView t=new TextView(this);t.setText(title);t.setTextSize(15);t.setTypeface(null,Typeface.BOLD);t.setTextColor(ink);
-        t.setGravity(Gravity.CENTER);t.setPadding(dp(16),dp(14),dp(16),dp(14));t.setMinHeight(dp(48));t.setBackground(shape(lime,16));
+        t.setGravity(Gravity.CENTER);t.setPadding(dp(16),dp(14),dp(16),dp(14));t.setMinHeight(dp(48));t.setBackground(ripple(lime,16,Color.argb(55,32,42,36)));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(12);p.addView(t,lp);
         t.setOnClickListener(v->r.run());return t;
     }
     private TextView outlineAction(LinearLayout p,String title,Runnable r) {
         TextView t=new TextView(this);t.setText(title);t.setTextSize(14);t.setTypeface(null,Typeface.BOLD);t.setTextColor(green);
-        t.setGravity(Gravity.CENTER);t.setPadding(dp(16),dp(12),dp(16),dp(12));t.setMinHeight(dp(48));t.setBackground(shape(white,14,lineC));
+        t.setGravity(Gravity.CENTER);t.setPadding(dp(16),dp(12),dp(16),dp(12));t.setMinHeight(dp(48));t.setBackground(rippleOutlined(white,14,lineC,Color.argb(40,35,62,50)));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);p.addView(t,lp);
         t.setOnClickListener(v->r.run());return t;
     }
     private TextView smallAction(String title,Runnable r) {
         TextView t=new TextView(this);t.setText(title);t.setTextSize(13);t.setTypeface(null,Typeface.BOLD);t.setTextColor(ink);
-        t.setGravity(Gravity.CENTER);t.setPadding(dp(14),dp(9),dp(14),dp(9));t.setMinHeight(dp(48));t.setBackground(shape(lime,12));
+        t.setGravity(Gravity.CENTER);t.setPadding(dp(14),dp(9),dp(14),dp(9));t.setMinHeight(dp(48));t.setBackground(ripple(lime,12,Color.argb(55,32,42,36)));
         t.setOnClickListener(v->r.run());return t;
     }
     private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
@@ -134,11 +154,15 @@ public final class MainActivity extends Activity {
         root.setPadding(0,dp(22),0,0);setContentView(root);
         ScrollView scroll=new ScrollView(this);mainScroll=scroll;root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(20),0,dp(20),dp(26));scroll.addView(content);
-        text(content,"stay healthy for 🦌",12,green);
+        TextView brand=text(content,"stay healthy for 🦌",17,green);
+        brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        brand.setLetterSpacing(0.01f);
+        brand.setPadding(0,0,0,dp(6));
         String parent=tabOf(page);
         if(!page.equals(parent)) {
-            TextView back=label("‹ 返回"+parent,13,green);back.setTypeface(null,Typeface.BOLD);back.setPadding(dp(2),dp(12),dp(2),dp(12));
+            TextView back=label("‹ 返回"+parent,13,green);back.setTypeface(null,Typeface.BOLD);back.setPadding(dp(6),dp(12),dp(6),dp(12));
             back.setMinHeight(dp(48));
+            back.setBackground(rippleOnly(12));
             back.setOnClickListener(v->navigate(parent));content.addView(back);
         }
         TextView title=text(content,page,30,ink);title.setTypeface(null,Typeface.BOLD);title.setPadding(0,0,0,dp(4));
@@ -155,11 +179,13 @@ public final class MainActivity extends Activity {
             boolean on=tab.equals(parent);
             TextView t=new TextView(this);t.setText(tab);t.setTextSize(14);t.setGravity(Gravity.CENTER);
             t.setTextColor(on?ink:muted);t.setTypeface(null,on?Typeface.BOLD:Typeface.NORMAL);
-            if(on)t.setBackground(shape(lime,14));
+            t.setBackground(on?ripple(lime,14,Color.argb(55,35,62,50)):rippleOnly(14));
             t.setPadding(dp(10),dp(10),dp(10),dp(10));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1);lp.setMargins(dp(4),0,dp(4),0);
             nav.addView(t,lp);t.setOnClickListener(v->navigate(tab));
         }
+        content.setAlpha(0f);content.setTranslationY(dp(10));
+        content.animate().alpha(1f).translationY(0f).setDuration(240).setInterpolator(new DecelerateInterpolator()).start();
         scroll.post(()->{
             if(scrollToCalendarDetail && calendarDetailView!=null) {
                 scrollToCalendarDetail=false;
@@ -294,6 +320,7 @@ public final class MainActivity extends Activity {
         line.addView(col,new LinearLayout.LayoutParams(0,-2,1));
         TextView arrow=text(line,"›",20,muted);
         line.setPadding(0,dp(10),0,dp(10));
+        line.setBackground(rippleOnly(12));
         parent.addView(line);
         line.setOnClickListener(v->r.run());
     }
@@ -370,9 +397,10 @@ public final class MainActivity extends Activity {
         for(Engine.Mode mode:state.modes) {
             String name=mode.name;
             LinearLayout line=row();line.setPadding(0,dp(10),0,dp(10));
+            line.setBackground(rippleOnly(12));
             LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
             TextView nameView=label(name,16,ink);nameView.setTypeface(null,Typeface.BOLD);col.addView(nameView);
-            hint(col,mode.price+" 🦌币 / 次 · 银行 "+mode.bankRate+"% · "+mode.bankDays+" 天"+(mode.builtin?" · 内置":""));
+            hint(col,mode.price+" 🦌币 / 次 · "+(mode.bank?"银行 "+mode.bankRate+"% · "+mode.bankDays+" 天":"贷款关闭")+(mode.builtin?" · 内置":""));
             line.addView(col,new LinearLayout.LayoutParams(0,-2,1));
             if(name.equals(state.currentModeName())) line.addView(chip(sage,green,"当前"));
             if(!mode.builtin) {
@@ -396,14 +424,14 @@ public final class MainActivity extends Activity {
             TextView nameView=label(name,15,active?ink:muted);nameView.setTypeface(null,Typeface.BOLD);col.addView(nameView);
             LinearLayout links=row();
             links.addView(chip(sage,green,"+"+entry.getValue()+" 🦌币"),new LinearLayout.LayoutParams(-2,-2));
-            TextView edit=label("编辑",12,green);edit.setTypeface(null,Typeface.BOLD);edit.setPadding(dp(10),dp(6),dp(10),dp(6));edit.setMinHeight(dp(40));
+            TextView edit=label("编辑",12,green);edit.setTypeface(null,Typeface.BOLD);edit.setPadding(dp(10),dp(6),dp(10),dp(6));edit.setMinHeight(dp(48));
             edit.setOnClickListener(v->editPoolEvent(name));links.addView(edit);
-            TextView del=label("删除",12,rust);del.setTypeface(null,Typeface.BOLD);del.setPadding(dp(10),dp(6),dp(10),dp(6));del.setMinHeight(dp(40));
+            TextView del=label("删除",12,rust);del.setTypeface(null,Typeface.BOLD);del.setPadding(dp(10),dp(6),dp(10),dp(6));del.setMinHeight(dp(48));
             del.setOnClickListener(v->confirm("从事件池删除","删除“"+name+"”？若已启用，会同时从今日打卡移除。",s->s.removeEvent(name)));links.addView(del);
             col.addView(links);
             line.addView(col,new LinearLayout.LayoutParams(0,-2,1));
             Switch sw=new Switch(this);sw.setChecked(active);sw.setMinHeight(dp(48));
-            sw.setThumbTintList(ColorStateList.valueOf(active?green:lineC));
+            sw.setThumbTintList(ColorStateList.valueOf(active?green:Color.rgb(154,166,148)));
             sw.setTrackTintList(ColorStateList.valueOf(active?sage:lineC));
             sw.setOnCheckedChangeListener((b,checked)->{ if(!transact(s->s.setEventActive(name,checked)))show(); });
             line.addView(sw);
@@ -478,7 +506,7 @@ public final class MainActivity extends Activity {
     private void profile() {
         LocalDate now=LocalDate.now();
         LinearLayout hero=card();hero.setBackground(hero());hero.setElevation(dp(3));
-        text(hero,"累计记录",12,lime);
+        text(hero,"累计 🦌 次数",12,lime);
         TextView big=text(hero,state.purchases+" 次 🦌",34,white);big.setTypeface(null,Typeface.BOLD);big.setPadding(0,dp(2),0,dp(2));
         text(hero,state.bankBlocked(now)?"老赖 · 银行贷款暂停":"银行信用正常",12,lime);
         if(!state.sharkTitle().isEmpty()) text(hero,state.sharkTitle(),12,white);
@@ -508,8 +536,15 @@ public final class MainActivity extends Activity {
             TextView tag=label(def.permanent?"永久":"暂时",11,def.permanent?green:muted);tag.setPadding(dp(8),0,0,0);line.addView(tag);
             achCard.addView(line);
         }
-        divider(achCard);
-        menuRow(achCard,"全部成就","9 个称号 · 永久与暂时",()->navigate("成就"));
+        section("功能");
+        LinearLayout row1=row();
+        row1.addView(featureTile("📅","健康日历","健康指数与每日事件",()->navigate("健康日历")),tileParams(true));
+        row1.addView(featureTile("🏆","成就","9 个称号与进度",()->navigate("成就")),tileParams(false));
+        content.addView(row1,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout row2=row();
+        row2.addView(featureTile("⚙️","设置","模式、事件池与价格",()->navigate("设置")),tileParams(true));
+        row2.addView(featureTile("📖","玩法说明","核心玩法一览",()->navigate("玩法说明")),tileParams(false));
+        content.addView(row2,new LinearLayout.LayoutParams(-1,-2));
         if(!state.titles.isEmpty()) {
             section("称号记录");
             LinearLayout titles=card();
@@ -520,16 +555,22 @@ public final class MainActivity extends Activity {
                 titles.addView(line);
             }
         }
-        section("设置");
-        LinearLayout settings=card();
-        menuRow(settings,"模式与事件池","当前模式 "+state.currentModeName()+" · 已启用 "+state.config.habits.size()+"/"+state.habitPool.size()+" 项",()->navigate("设置"));
-        divider(settings);
-        menuRow(settings,"消费与借贷","一次 🦌 "+state.config.price+" 🦌币 · 银行贷款"+(state.config.bank?"开启":"关闭"),()->navigate("设置"));
-        section("更多");
-        LinearLayout more=card();
-        menuRow(more,"健康日历","按天查看健康指数与事件",()->navigate("健康日历"));
-        divider(more);
-        menuRow(more,"玩法说明","打卡、赚币、借贷与定期",()->navigate("玩法说明"));
+    }
+    private LinearLayout.LayoutParams tileParams(boolean left) {
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(132),1);
+        lp.setMargins(left?0:dp(6),0,left?dp(6):0,dp(12));
+        return lp;
+    }
+    private LinearLayout featureTile(String emoji,String title,String subtitle,Runnable action) {
+        LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setPadding(dp(14),dp(12),dp(14),dp(12));tile.setBackground(rippleOutlined(white,18,lineC,Color.argb(30,35,62,50)));
+        TextView icon=new TextView(this);icon.setText(emoji);icon.setTextSize(18);icon.setGravity(Gravity.CENTER);
+        icon.setBackground(shape(sage,12));
+        tile.addView(icon,new LinearLayout.LayoutParams(dp(38),dp(38)));
+        TextView t=label(title,15,ink);t.setTypeface(null,Typeface.BOLD);t.setPadding(0,dp(10),0,0);tile.addView(t);
+        TextView s=label(subtitle,11,muted);s.setMaxLines(2);tile.addView(s);
+        tile.setOnClickListener(v->action.run());
+        return tile;
     }
     private static final class Ach {
         final String id,name,condition,emoji,chain,unit;
@@ -572,15 +613,26 @@ public final class MainActivity extends Activity {
     }
     private TextView achBadge(Ach def) {
         TextView badge=new TextView(this);badge.setText(def.emoji+" "+def.name);badge.setTextSize(14);badge.setTypeface(null,Typeface.BOLD);
-        badge.setTextColor(def.fg);badge.setBackground(shape(def.bg,12));badge.setPadding(dp(12),dp(7),dp(12),dp(7));
+        badge.setTextColor(def.fg);
+        GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{def.bg,shade(def.bg,0.9f)});
+        bg.setCornerRadius(dp(14));
+        if(def.permanent)bg.setStroke(dp(1),Color.argb(120,138,106,31));
+        badge.setBackground(bg);
+        badge.setPadding(dp(14),dp(8),dp(14),dp(8));
         return badge;
+    }
+    private int shade(int color,float factor) {
+        int r=Math.min(255,Math.round(Color.red(color)*factor));
+        int g=Math.min(255,Math.round(Color.green(color)*factor));
+        int b=Math.min(255,Math.round(Color.blue(color)*factor));
+        return Color.rgb(r,g,b);
     }
     private void achievements() {
         LocalDate now=LocalDate.now();
         List<String> active=state.currentAchievements(now);
         List<Ach> defs=achDefs();
         LinearLayout summary=card();
-        TextView head=text(summary,"已解锁 "+active.size()+" / "+defs.size(),18,ink);head.setTypeface(null,Typeface.BOLD);
+        TextView head=text(summary,"当前生效称号 "+active.size()+" 个",18,ink);head.setTypeface(null,Typeface.BOLD);
         hint(summary,active.isEmpty()?"继续打卡或保持自律，解锁第一个称号":"暂时成就需要持续满足条件，条件失效会消失");
         LinearLayout list=card();
         for(int i=0;i<defs.size();i++) {
@@ -590,15 +642,22 @@ public final class MainActivity extends Activity {
             if(!on)for(Ach other:defs) if(other.chain.equals(def.chain)&&other.threshold>def.threshold&&active.contains(other.id)){surpassed=true;break;}
             LinearLayout entry=new LinearLayout(this);entry.setOrientation(LinearLayout.VERTICAL);entry.setPadding(0,dp(8),0,dp(8));
             LinearLayout top=row();
-            top.addView(achBadge(def));
+            TextView badge=achBadge(def);badge.setAlpha(on?1f:surpassed?0.75f:0.5f);
+            top.addView(badge);
             View spacer=new View(this);top.addView(spacer,new LinearLayout.LayoutParams(0,-2,1));
             String status=on?"已解锁":surpassed?"已进阶":"未解锁";
             top.addView(chip(on?lime:surpassed?Color.rgb(240,234,251):sage,on?ink:surpassed?Color.rgb(89,58,119):muted,status));
             entry.addView(top);
             text(entry,def.condition+" · "+(def.permanent?"永久":"暂时"),13,muted);
             long progress=achProgress(def.id);
-            String progressText=on?"已达成 · "+progress+" "+def.unit:"进度 "+Math.min(progress,def.threshold)+"/"+def.threshold+" "+def.unit;
-            TextView p=label(progressText,12,on?green:muted);entry.addView(p);
+            long capped=Math.min(progress,def.threshold);
+            LinearLayout track=new LinearLayout(this);track.setOrientation(LinearLayout.HORIZONTAL);track.setBackground(shape(sage,3));
+            View fill=new View(this);fill.setBackground(shape(on?green:lineC,3));
+            track.addView(fill,new LinearLayout.LayoutParams(0,dp(6),Math.max(0,capped)));
+            if(capped<def.threshold)track.addView(new View(this),new LinearLayout.LayoutParams(0,dp(6),def.threshold-capped));
+            LinearLayout.LayoutParams trackLp=new LinearLayout.LayoutParams(-1,dp(6));trackLp.topMargin=dp(8);entry.addView(track,trackLp);
+            String progressText=on?"已达成 · "+progress+" "+def.unit:"进度 "+capped+"/"+def.threshold+" "+def.unit;
+            TextView p=label(progressText,12,on?green:muted);p.setPadding(0,dp(4),0,0);entry.addView(p);
             list.addView(entry);
             if(i<defs.size()-1)divider(list);
         }
@@ -608,35 +667,37 @@ public final class MainActivity extends Activity {
         if(calYear==0){calYear=today.getYear();calMonth=today.getMonthValue();}
         LinearLayout nav=row();
         TextView prev=label("‹",20,green);prev.setGravity(Gravity.CENTER);prev.setMinWidth(dp(48));prev.setMinHeight(dp(48));
+        prev.setBackground(rippleOnly(12));
         prev.setOnClickListener(v->shiftMonth(-1));nav.addView(prev);
         TextView month=label(calYear+"年"+calMonth+"月",17,ink);month.setTypeface(null,Typeface.BOLD);month.setGravity(Gravity.CENTER);
         nav.addView(month,new LinearLayout.LayoutParams(0,-2,1));
         TextView next=label("›",20,green);next.setGravity(Gravity.CENTER);next.setMinWidth(dp(48));next.setMinHeight(dp(48));
+        next.setBackground(rippleOnly(12));
         next.setOnClickListener(v->shiftMonth(1));nav.addView(next);
         content.addView(nav);
         LinearLayout weekdays=row();
         for(String w:new String[]{"一","二","三","四","五","六","日"}) {
             TextView t=label(w,11,muted);t.setGravity(Gravity.CENTER);weekdays.addView(t,new LinearLayout.LayoutParams(0,-2,1));
         }
-        content.addView(weekdays);
         YearMonth ym=YearMonth.of(calYear,calMonth);
         int offset=ym.atDay(1).getDayOfWeek().getValue()-1;
         int days=ym.lengthOfMonth();
         int cells=((offset+days+6)/7)*7;
         LinearLayout grid=card();
+        grid.addView(weekdays);
         for(int start=0;start<cells;start+=7) {
             LinearLayout week=row();
             for(int i=0;i<7;i++) {
                 int dayNum=start+i-offset+1;
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(40),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(46),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));
                 if(dayNum<1 || dayNum>days) { week.addView(new View(this),lp);continue; }
                 LocalDate date=ym.atDay(dayNum);
                 int health=state.healthIndex(date);
                 TextView cell=new TextView(this);cell.setText(String.valueOf(dayNum));cell.setGravity(Gravity.CENTER);cell.setTextSize(12);
                 GradientDrawable cellBg=shape(healthColor(health),10);
-                if(date.equals(today))cellBg.setStroke(dp(2),green);
+                if(date.equals(today))cellBg.setStroke(dp(2),health>=75?lime:green);
                 else if(date.equals(calSelected))cellBg.setStroke(dp(2),ink);
-                cell.setBackground(cellBg);
+                cell.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(45,35,62,50)),cellBg,shape(Color.WHITE,10)));
                 cell.setTextColor(health>=75?white:ink);
                 if(date.isAfter(today))cell.setAlpha(0.35f);
                 cell.setOnClickListener(v->{calSelected=date;scrollToCalendarDetail=true;show();});
@@ -651,7 +712,7 @@ public final class MainActivity extends Activity {
         }
         legend.addView(label("少 → 多",11,muted));
         content.addView(legend);
-        hint(content,"健康指数 = 打卡完成度 × 80 + 全勤 20 − 每次🦌 20（最低 0）");
+        hint(content,"健康指数 = 完成度 × 80 + 全勤 20 − 每次🦌 20（扣分上限 40）");
         if(calSelected!=null) {
             LinearLayout detail=card();
             TextView title=label(calSelected+" · 健康指数 "+state.healthIndex(calSelected),16,ink);title.setTypeface(null,Typeface.BOLD);detail.addView(title);
@@ -685,17 +746,19 @@ public final class MainActivity extends Activity {
         if(text.startsWith("购买一次"))return "购买";
         if(text.contains("放款"))return "借款";
         if(text.startsWith("主动还款"))return "还款";
-        if(text.startsWith("存入定期")||text.startsWith("定期到期"))return "定期";
+        if(text.startsWith("存入定期"))return "定期";
+        if(text.startsWith("定期到期"))return "到期";
         if(text.contains("逾期"))return "逾期";
         if(text.contains("结算")||text.contains("结转"))return "换期";
         return "打卡";
     }
     private int eventColor(String kind) {
         switch(kind) {
-            case "购买":return rust;
+            case "购买":return Color.rgb(138,106,31);
             case "借款":return Color.rgb(89,58,119);
             case "还款":return green;
             case "定期":return muted;
+            case "到期":return Color.rgb(46,107,133);
             case "逾期":return rust;
             case "换期":return Color.rgb(160,170,158);
             default:return Color.rgb(103,163,78);

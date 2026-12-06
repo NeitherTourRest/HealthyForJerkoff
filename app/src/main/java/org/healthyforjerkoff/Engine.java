@@ -119,7 +119,9 @@ public final class Engine implements Serializable {
     }
     private void backfillPurchaseDays() {
         for(String entry:ledger) {
-            if(!entry.contains("购买一次") || entry.length()<10)continue;
+            if(entry.length()<10)continue;
+            int sep=entry.indexOf("  ");
+            if(sep<0 || !entry.substring(sep+2).startsWith("购买一次"))continue;
             try { purchaseDays.add(LocalDate.parse(entry.substring(0,10))); }
             catch(RuntimeException ignored) {}
         }
